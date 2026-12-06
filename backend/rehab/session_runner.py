@@ -44,7 +44,7 @@ from .pose_angle_test import (
 from .rep_counter import GOOD, OVER, UNDER, RepCounter
 from .voice import VoiceCoach
 
-WINDOW_NAME = "ReHabRep - Session"
+WINDOW_NAME = "AthleteGuard Rehab - Session"
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 CUE_SECONDS = 1.5  # how long a cue stays on screen
 GAUGE_MAX = 180  # top of the angle gauge (degrees)
@@ -63,7 +63,7 @@ RESULT_COLOR = {GOOD: GREEN, UNDER: ORANGE, OVER: RED}
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="ReHabRep exercise session")
+    p = argparse.ArgumentParser(description="AthleteGuard Rehab exercise session")
     p.add_argument("--source", default="0", help="Webcam index (e.g. 0) or video file path")
     p.add_argument(
         "--exercise",

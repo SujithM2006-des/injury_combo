@@ -22,6 +22,7 @@ The backend must be running. Run from the src folder:
 
 import argparse
 import os
+import _paths  # noqa: F401  backend/ on the import path (shared database, models, crypto_store)
 import sys
 import time
 

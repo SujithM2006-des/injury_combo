@@ -15,7 +15,7 @@ The master key is ATHLETEGUARD_DATA_KEY in .env (project root, detector/.env or 
 Create one with:   python crypto_store.py --new-key
 Lose the key = lose the data. Keep a copy somewhere safe.
 
-The same file is in backend/ and detector/ (like database.py and models.py) - keep them identical.
+One copy for the whole project: the detector imports it from backend/ (see detector/_paths.py).
 """
 
 import base64

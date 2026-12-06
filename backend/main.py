@@ -15,10 +15,10 @@ from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.sql import func
 
-from database import get_db, SessionLocal, Base
+from database import get_db, SessionLocal, Base, describe_database
 from models import User, Player, InjuryEvent, Team, MatchSession
 from auth import verify_password, create_access_token, decode_access_token
-from crypto_store import encrypt_text, loads_maybe_encrypted, lookup_hash, now_utc, session_key
+from crypto_store import decrypt_text, encrypt_text, loads_maybe_encrypted, lookup_hash, now_utc, session_key
 from crypto_store import load_json as _crypto_load_json, save_json as _crypto_save_json
 from secure_transport import SecureTransport
 
@@ -104,6 +104,19 @@ def _check_encryption_ready(engine):
     if not (users_ready and links_ready):
         raise RuntimeError("The database is not (fully) encrypted yet. Stop the backend and run once (backend folder):  "
                            "python encrypt_database.py")
+    # the data must open with THIS key: a different key would mix two keys in one database
+    for table, column in (("users", "username"), ("teams", "name")):
+        if table not in tables:
+            continue
+        with engine.connect() as conn:
+            sample = conn.execute(text(f"SELECT {column} FROM {table} WHERE {column} IS NOT NULL LIMIT 1")).scalar()
+        try:
+            decrypt_text(sample)
+        except Exception:
+            raise RuntimeError(
+                "ATHLETEGUARD_DATA_KEY does not open the data in this database:\n    " + describe_database() + "\n"
+                "Put the key this database was made with in .env, or point ATHLETEGUARD_DATABASE_URL in .env "
+                "at another database. The backend stopped so nothing is written with the wrong key.") from None
     # Gmail for "Sign in with Google" (added later): only adds what is missing
     if "users" in tables and "email_lookup" not in {c["name"] for c in insp.get_columns("users")}:
         with engine.begin() as conn:
@@ -438,6 +451,7 @@ def _cleanup_duplicates_on_startup():
 
 @app.on_event("startup")
 def on_startup():
+    print("[DATABASE]", describe_database(), flush=True)
     bootstrap_data()
     _cleanup_duplicates_on_startup()
     rehab_startup()     # a mounted app's own startup does not run by itself

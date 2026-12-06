@@ -11,6 +11,7 @@ Folder layout:
 """
 
 import os
+import _paths  # noqa: F401  backend/ on the import path (shared database, models, crypto_store)
 import sys
 
 from database import SessionLocal

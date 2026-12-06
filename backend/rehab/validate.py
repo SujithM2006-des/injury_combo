@@ -38,7 +38,7 @@ VALID_RESULTS = {"GOOD", "UNDER", "OVER"}
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="ReHabRep validation")
+    p = argparse.ArgumentParser(description="AthleteGuard Rehab validation")
     p.add_argument("--manifest", default=None, help="CSV with columns video,exercise,min,max,expected")
     p.add_argument("--video", default=None, help="Single video to test")
     p.add_argument("--exercise", default="mini_squat", help="Exercise key (single video mode)")

@@ -34,7 +34,7 @@ from .database import DATABASE_URL, SessionLocal, init_db
 from .models import Patient
 
 ADMIN = {
-    "name": "ReHabRep Admin (demo)",
+    "name": "AthleteGuard Rehab Admin (demo)",
     "email": os.getenv("REHABREP_ADMIN_EMAIL", "admin@rehabrep.demo"),
     "password": os.getenv("REHABREP_ADMIN_PASSWORD", "admin12345"),
 }

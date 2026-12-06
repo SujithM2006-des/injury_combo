@@ -12,6 +12,7 @@ import tempfile
 
 TMP = tempfile.mkdtemp(prefix="athleteguard_test_")
 os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(TMP, "test.db").replace("\\", "/")
+os.environ["ATHLETEGUARD_DATABASE_URL"] = os.environ["DATABASE_URL"]  # wins over any .env setting
 os.environ["REHABREP_DATA_DIR"] = TMP
 os.environ["ATHLETEGUARD_DATA_KEY"] = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("=")
 from cryptography.fernet import Fernet  # noqa: E402

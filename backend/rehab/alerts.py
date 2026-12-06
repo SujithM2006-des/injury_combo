@@ -74,7 +74,7 @@ def masked(number):
 def alert_text(patient_name):
     when = datetime.now().strftime("%I:%M %p")
     return (
-        f"ReHabRep emergency alert. Your contact {patient_name} pressed the emergency button at {when}. "
+        f"AthleteGuard Rehab emergency alert. Your contact {patient_name} pressed the emergency button at {when}. "
         f"Please call them now. If they need urgent medical help, call 108."
     )
 

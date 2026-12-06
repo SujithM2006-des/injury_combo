@@ -40,8 +40,10 @@ copy .env.example .env
 python backend/crypto_store.py --new-key   # writes ATHLETEGUARD_DATA_KEY to .env: back it up
 ```
 
-Set `DATABASE_URL` in `.env` if you don't use the default local Postgres database
-(`postgresql://injury_app_user:injury123@localhost:5432/injury_detection_db`).
+Set `ATHLETEGUARD_DATABASE_URL` in `.env` if you don't use the default local Postgres database
+(`postgresql://injury_app_user:injury123@localhost:5432/injury_detection_db`). It wins over a
+`DATABASE_URL` that another program may have set in Windows. The backend prints the database it uses
+when it starts, and it refuses to start if `ATHLETEGUARD_DATA_KEY` cannot open that database's data.
 The tables for both sides are created on first start. The rehab tables are named `rehab_*`.
 
 ## Run

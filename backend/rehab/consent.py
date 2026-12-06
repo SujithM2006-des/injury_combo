@@ -8,12 +8,12 @@ DRAFT WORDING for the hackathon - must be reviewed (clinician + legal / DPDP Act
 before real patients use it.
 """
 
-CONSENT_VERSION = "2026-10-v1"
+CONSENT_VERSION = "2026-12-v2"  # v2: service renamed to AthleteGuard Rehab
 
 CONSENT_SECTIONS = [
     {
-        "title": "What ReHabRep does",
-        "text": "ReHabRep helps you do the home exercises your therapist prescribed. It counts repetitions and "
+        "title": "What AthleteGuard Rehab does",
+        "text": "AthleteGuard Rehab helps you do the home exercises your therapist prescribed. It counts repetitions and "
         "estimates joint angles from the camera, and shares the results with your therapist. It does not diagnose "
         "anything and does not replace your therapist's advice.",
     },

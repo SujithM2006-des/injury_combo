@@ -79,7 +79,7 @@ TEST_VIDEOS = {  # exercise key -> recorded test video in videos/
 }
 # Mounted by the AthleteGuard API at /rehab (backend/main.py), which adds CORS and the encrypted
 # transport for both halves - so no CORS middleware here.
-app = FastAPI(title="RehabRep API (AthleteGuard /rehab)", version="2.0")
+app = FastAPI(title="AthleteGuard Rehab API (AthleteGuard /rehab)", version="2.0")
 app.include_router(therapist_routes.router)
 app.include_router(admin_routes.router)
 app.include_router(patient_routes.router)
@@ -122,7 +122,7 @@ class PainIn(BaseModel):
 # ---------------------------------------------------------------------------
 @app.get("/")
 def root():
-    return {"app": "ReHabRep API", "docs": "/docs"}
+    return {"app": "AthleteGuard Rehab API", "docs": "/docs"}
 
 
 @app.get("/health")

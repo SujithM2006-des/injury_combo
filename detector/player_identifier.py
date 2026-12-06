@@ -1,6 +1,7 @@
 """PlayerIdentifier: jersey number / surname OCR + face recognition, matched against the player roster."""
 
 import os
+import _paths  # noqa: F401  backend/ on the import path (shared database, models, crypto_store)
 import sys
 import math
 import sqlite3

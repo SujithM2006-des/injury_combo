@@ -92,7 +92,7 @@ def safety_info():
         "emergency_number": EMERGENCY_NUMBER,
         "red_flags": RED_FLAGS,
         "stop_rule": "Stop if you feel sharp, worsening or unusual pain.",
-        "not_emergency": "ReHabRep is not an emergency service. Messages are not monitored in real time.",
+        "not_emergency": "AthleteGuard Rehab is not an emergency service. Messages are not monitored in real time.",
         "review_note": "This list must be reviewed by a clinician before real patients use the app.",
     }
 

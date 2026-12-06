@@ -168,7 +168,7 @@ export default function Layout() {
       <nav aria-label="Main" className="flex h-full flex-col bg-gradient-to-b from-navy-900 to-navy-950 text-slate-200">
         <div className={`flex h-[72px] shrink-0 items-center border-b border-white/[.07] ${wide ? 'px-5' : 'justify-center'}`}>{wide ? <Logo size={32} /> : <LogoMark size={32} />}</div>
         {wide && <p className="px-6 pb-2 pt-6 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Menu</p>}
-        <ul className={`ag-scroll flex-1 space-y-1 overflow-y-auto px-3 ${wide ? 'pb-4' : 'py-6'}`}>
+        <ul className={`ag-scroll min-h-0 flex-1 space-y-1 overflow-y-auto px-3 ${wide ? 'pb-4' : 'py-6'}`}>
           {[...items, ...rehabItems].map((i, n) => (
             <li key={i.to}>
               {n === items.length && (wide
@@ -183,9 +183,9 @@ export default function Layout() {
             </li>
           ))}
         </ul>
-        <div className="shrink-0 space-y-1 border-t border-white/[.07] px-3 py-4">
-          {wide && (
-            <div className="mb-2 flex items-center gap-3 rounded-xl bg-white/[.05] px-3 py-3 ring-1 ring-white/[.06]">
+        <div className="shrink-0 space-y-1 border-t border-white/[.07] px-3 py-4 [@media(max-height:820px)]:py-2">
+          {wide && ( // the header shows the same name: on short screens the menu needs the room
+            <div className="mb-2 flex items-center gap-3 rounded-xl [@media(max-height:820px)]:hidden bg-white/[.05] px-3 py-3 ring-1 ring-white/[.06]">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-sky-400 to-brand-600 text-sm font-bold text-white">{(user.name[0] || '?').toUpperCase()}</span>
               <div className="min-w-0"><p className="truncate text-sm font-semibold text-white">{user.name}</p><p className="truncate text-xs text-slate-400">{ROLE_NAME[user.role]}</p></div>
             </div>

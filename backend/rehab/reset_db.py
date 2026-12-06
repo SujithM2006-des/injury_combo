@@ -18,7 +18,7 @@ from .database import DATA_DIR, DATABASE_URL, Base, engine
 
 def main():
     if "--yes" not in sys.argv:
-        print("This deletes ALL ReHabRep data in:")
+        print("This deletes ALL AthleteGuard Rehab data in:")
         print(f"   {DATABASE_URL}")
         print("Run again with --yes to confirm:  python src\\reset_db.py --yes")
         return
@@ -26,7 +26,7 @@ def main():
     from . import models  # noqa: F401  (registers every table)
 
     Base.metadata.drop_all(bind=engine)
-    print("All ReHabRep tables dropped.")
+    print("All AthleteGuard Rehab tables dropped.")
 
     cred_dir = os.path.join(DATA_DIR, "credentials")
     if os.path.isdir(cred_dir):

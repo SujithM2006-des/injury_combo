@@ -1,12 +1,17 @@
 """
 Database connection shared by the whole of AthleteGuard (match injuries AND RehabRep rehab).
 
-DATABASE_URL picks the database (environment variable, or DATABASE_URL=... in the project's .env).
-Default: the local PostgreSQL database the injury system has always used.
-The same file is in backend/ and detector/ - keep them identical.
+Which database, first match wins:
+  1. ATHLETEGUARD_DATABASE_URL  environment variable, then the project's .env
+  2. DATABASE_URL               environment variable, then the project's .env
+  3. the local PostgreSQL database the injury system has always used
+ATHLETEGUARD_DATABASE_URL comes first so a DATABASE_URL set for some other program on this PC
+(e.g. in the Windows user settings) cannot point AthleteGuard at the wrong database.
+The detector uses this file too (it puts backend/ on its import path).
 """
 
 import os
+import re
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
@@ -28,7 +33,23 @@ def _from_env_file(name):
     return None
 
 
-DATABASE_URL = os.environ.get("DATABASE_URL") or _from_env_file("DATABASE_URL") or DEFAULT_DATABASE_URL
+def _pick_url():
+    for name in ("ATHLETEGUARD_DATABASE_URL", "DATABASE_URL"):
+        if os.environ.get(name):
+            return os.environ[name].strip(), name + " (environment)"
+        value = _from_env_file(name)
+        if value:
+            return value, name + " (.env)"
+    return DEFAULT_DATABASE_URL, "default"
+
+
+DATABASE_URL, DATABASE_URL_SOURCE = _pick_url()
+
+
+def describe_database() -> str:
+    """The database in use without its password, e.g. for the startup log."""
+    return re.sub(r"://([^:/@]+):[^@]*@", r"://\1:***@", DATABASE_URL) + "  [from " + DATABASE_URL_SOURCE + "]"
+
 
 _connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, connect_args=_connect_args, pool_pre_ping=True)

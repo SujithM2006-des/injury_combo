@@ -13,7 +13,7 @@ KP_CONF = 0.50  # same keypoint confidence threshold as AthleteGuard
 PROCESS_MAX_SIDE = 1280  # frames are scaled so the longest side is at most this
 SCREEN_FILL = 0.85  # window uses at most 85% of screen width/height
 EDGE_MARGIN = 8  # keypoints within this many px of the frame edge are ignored
-WINDOW_NAME = "ReHabRep - Angle Test"
+WINDOW_NAME = "AthleteGuard Rehab - Angle Test"
 
 # COCO keypoint indices
 NOSE, LEFT_EYE, RIGHT_EYE, LEFT_EAR, RIGHT_EAR = 0, 1, 2, 3, 4
@@ -58,7 +58,7 @@ INFO_COLOR = (255, 255, 0)
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="ReHabRep knee angle test")
+    parser = argparse.ArgumentParser(description="AthleteGuard Rehab knee angle test")
     parser.add_argument(
         "--source",
         default="0",

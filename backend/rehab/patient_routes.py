@@ -78,7 +78,7 @@ def send_invitation(db: DbSession, therapist: User, patient: Patient) -> dict:
     # No email provider yet: print it like an outgoing email (Appendix C default)
     print("\n[EMAIL] -------------------------------------------")
     print(f"[EMAIL] To      : {patient.user.email}")
-    print(f"[EMAIL] Subject : {therapist.name} invited you to ReHabRep")
+    print(f"[EMAIL] Subject : {therapist.name} invited you to AthleteGuard Rehab")
     print(f"[EMAIL] Link    : {link}   (valid until {inv.expires_at:%d %b %Y %H:%M} UTC)")
     print("[EMAIL] -------------------------------------------\n")
     log_action(db, therapist.id, "PATIENT_INVITED", "PATIENT", patient.id, None)

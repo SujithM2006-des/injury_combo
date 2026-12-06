@@ -37,6 +37,7 @@ Keys:  AIza... and AQ....  -> Gemini Developer API (AI Studio)
 """
 
 import os
+import _paths  # noqa: F401  backend/ on the import path (shared database, models, crypto_store)
 import json
 import time
 import queue
