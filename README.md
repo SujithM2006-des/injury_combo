@@ -1,0 +1,67 @@
+# AthleteGuard
+
+Match injury detection and home rehab in one app, with one login and one database.
+
+- **Match side** (from Injury-v2): the detector watches match video, catches falls and collisions, identifies the player and alerts medical staff. The wristband adds live vitals.
+- **Rehab side** (from KSR_Hackathon / ReHabRep, now "AthleteGuard Rehab"): a therapist prescribes exercises, and the patient does them at home in front of the camera with YOLO pose rep counting and form checks.
+- **The link between them:** on an injury page, medical staff click **Start rehab**. The injured player becomes their rehab patient, linked to the injury. A player without a login gets an invitation link. Coaches see their team's rehab progress, without clinical detail.
+
+## Roles
+
+| Login        | Match pages                    | Rehab                                        |
+|--------------|--------------------------------|----------------------------------------------|
+| Admin        | everything                     | Rehab admin: verify clinicians, audit log    |
+| Medical      | injuries, assessments          | Therapist: patients, plans, session reports  |
+| Coach        | own team                       | Rehab progress of own team (no diagnosis)    |
+| Owner        | own team                       | Rehab progress of own team                   |
+| Player       | own record                     | Patient: exercises, sessions                 |
+
+Clinicians can also register at `/rehab/register`. An admin must verify their certificates before they can see match data or take patients.
+
+## Layout
+
+```
+backend/      FastAPI app (main.py). The rehab API is mounted at /rehab (backend/rehab/)
+detector/     match video detector (multi_player_injury.py), started from the app
+wristband/    wristband firmware tests and a virtual band
+frontend/     React + TypeScript + Tailwind website (rehab screens in src/rehab/)
+tests/        pytest suite (rehab + combined login / injury -> rehab)
+```
+
+## Setup
+
+You need Python 3.10+, Node 18+, and PostgreSQL. SQLite also works for trying it out.
+
+```
+pip install -r requirements.txt
+cd frontend && npm install && cd ..
+
+copy .env.example .env
+python backend/crypto_store.py --new-key   # writes ATHLETEGUARD_DATA_KEY to .env: back it up
+```
+
+Set `DATABASE_URL` in `.env` if you don't use the default local Postgres database
+(`postgresql://injury_app_user:injury123@localhost:5432/injury_detection_db`).
+The tables for both sides are created on first start. The rehab tables are named `rehab_*`.
+
+## Run
+
+Run `start.bat`, or start the two parts yourself:
+
+```
+python -m uvicorn main:app --app-dir backend --port 8000
+cd frontend && npm run dev        # http://localhost:5173
+```
+
+The pose model (`yolo11n-pose.pt`) downloads on the first rehab session.
+
+## Tests
+
+```
+python -m pytest tests
+cd frontend && npm run build
+```
+
+## History
+
+Both original repositories are merged with their full git history (`git log --follow <file>` works across the move).
