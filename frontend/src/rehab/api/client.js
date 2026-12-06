@@ -1,10 +1,11 @@
-// The ONLY place that sends HTTP requests to the backend.
-// - adds the login token
-// - turns every failure into one ApiError { status, code, message }
-// - on 401 (expired/invalid login) clears the session and goes to /login
+// The ONLY place RehabRep screens send HTTP requests. They go through AthleteGuard's API client
+// (../../api/client.ts), which adds the login token and encrypts / decrypts the traffic;
+// every path is under /rehab on the AthleteGuard API.
+// Every failure becomes one ApiError { status, code, message }; an expired login is handled by the
+// shared client (back to /login).
 
-import { config } from "./config.js";
-import { getToken, logout } from "./session.js";
+import { AxiosError } from "axios";
+import { API_BASE, api as http } from "../../api/client";
 
 export class ApiError extends Error {
   constructor(status, message, code) {
@@ -23,55 +24,34 @@ function errorMessage(data, status) {
 }
 
 /**
- * request("GET", "/patients")
+ * request("GET", "/patients")                                   -> GET /rehab/patients
  * request("POST", "/patients", { json: {...} })
  * request("POST", "/auth/register-therapist", { form: FormData })
  * request("GET", "/admin/therapists/5/document", { raw: true })  -> Blob
  */
-export async function request(method, path, { json, form, raw, auth = true } = {}) {
-  const headers = {};
-  const token = auth ? getToken() : null;
-  if (token) headers.Authorization = `Bearer ${token}`;
-  let body;
-  if (json !== undefined) {
-    headers["Content-Type"] = "application/json";
-    body = JSON.stringify(json);
-  } else if (form) {
-    body = form; // browser sets the multipart boundary itself
-  }
-
-  let res;
+export async function request(method, path, { json, form, raw } = {}) {
   try {
-    res = await fetch(config.apiBaseUrl + path, { method, headers, body });
-  } catch {
-    throw new ApiError(0, `Cannot reach the server at ${config.apiBaseUrl}. Is the backend running?`, "NETWORK");
-  }
-
-  if (res.status === 401 && path !== "/auth/login") {
-    logout();
-    if (window.location.pathname !== "/login") window.location.href = "/login";
-    throw new ApiError(401, "Your login has expired - please log in again", "UNAUTHORIZED");
-  }
-
-  if (raw) {
-    if (!res.ok) {
-      let data = null;
-      try {
-        data = await res.json();
-      } catch {
-        /* not json */
+    const res = await http.request({
+      method,
+      url: "/rehab" + path,
+      data: json !== undefined ? json : form,
+      responseType: raw ? "blob" : "json",
+      timeout: form ? 60000 : 20000,
+    });
+    return res.data;
+  } catch (e) {
+    if (e instanceof AxiosError) {
+      if (!e.response) throw new ApiError(0, `Cannot reach the server at ${API_BASE}. Is the backend running?`, "NETWORK");
+      let data = e.response.data;
+      if (typeof Blob !== "undefined" && data instanceof Blob) {
+        try {
+          data = JSON.parse(await data.text());
+        } catch {
+          data = null;
+        }
       }
-      throw new ApiError(res.status, errorMessage(data, res.status));
+      throw new ApiError(e.response.status, errorMessage(data, e.response.status));
     }
-    return res.blob();
+    throw new ApiError(0, (e && e.message) || "Request failed");
   }
-
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-    data = null;
-  }
-  if (!res.ok) throw new ApiError(res.status, errorMessage(data, res.status));
-  return data;
 }

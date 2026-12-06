@@ -1,12 +1,13 @@
 import { type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { AuthProvider, home, useAuth } from './auth'
+import { AuthProvider, homeOf, useAuth } from './auth'
 import { ToastProvider } from './ui'
 import Layout from './Layout'
 import type { Role } from './types'
 import * as P from './pages'
 import * as PL from './playerPages'
+import { rehabPublicRoutes, rehabShellRoutes } from './rehab/RehabRoutes'
 
 const qc = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
 const G = ({ roles, children }: { roles: Role[]; children: ReactNode }) => {
@@ -15,7 +16,7 @@ const G = ({ roles, children }: { roles: Role[]; children: ReactNode }) => {
 }
 const RoleHome = () => {
   const { user } = useAuth()
-  return user ? <Navigate to={home[user.role]} replace /> : <Navigate to="/login" replace />
+  return user ? <Navigate to={homeOf(user)} replace /> : <Navigate to="/login" replace />
 }
 const ALL: Role[] = ['ADMIN', 'MEDICAL', 'COACH', 'OWNER']
 
@@ -27,6 +28,7 @@ export default function App() {
           <ToastProvider>
             <Routes>
               <Route path="/login" element={<P.Login />} />
+              {rehabPublicRoutes}
               <Route element={<Layout />}>
                 <Route index element={<RoleHome />} />
                 <Route path="/admin/dashboard" element={<G roles={['ADMIN']}><P.Dashboard role="ADMIN" /></G>} />
@@ -57,6 +59,8 @@ export default function App() {
                 <Route path="/reports/:id" element={<Navigate to="/reports" replace />} />
                 <Route path="/admin/users" element={<G roles={['ADMIN', 'OWNER']}><P.ListPage k="users" /></G>} />
                 <Route path="/admin/system" element={<G roles={['ADMIN', 'OWNER']}><P.System /></G>} />
+                {/* RehabRep: home rehab after an injury (src/rehab/) */}
+                {rehabShellRoutes}
                 <Route path="/settings" element={<P.Settings />} />
                 <Route path="/help" element={<P.Help />} />
                 <Route path="/offline" element={<P.ErrorPage kind="network" />} />

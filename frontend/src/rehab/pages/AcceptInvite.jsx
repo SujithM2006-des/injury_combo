@@ -31,7 +31,7 @@ export default function AcceptInvite() {
     setBusy(true);
     try {
       const res = await api.acceptInvite(token, password);
-      saveLogin(res.token, res.user);
+      saveLogin(res, res.user);
       navigate(homeFor(res.user));
     } catch (err) {
       setError(err.message);

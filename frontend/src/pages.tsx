@@ -5,7 +5,8 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Shield, Eye, EyeOff, Plus, Play, Pause, Square, RotateCcw, Maximize, Upload, VideoOff, CheckCheck, Download, RefreshCw, WifiOff, Lock, FileQuestion, ServerCrash, Cpu, ChevronRight, ChevronDown, ClipboardPlus, Trash2, Sparkles, UserCheck, History, ExternalLink, ImageOff, CheckCircle2, Pencil, Loader2, Activity, Bell, Zap, FileText, CalendarDays, Users, HeartPulse, type LucideIcon } from 'lucide-react'
-import { useAuth, home } from './auth'
+import { useAuth, homeOf } from './auth'
+import { RehabCard } from './rehab/bridge'
 import { controlDetector, createTeam, getDetectorLog, getVideos, resetUserPassword, savePlayer, setUserEmail, startDetector, uploadVideo } from './api/services'
 import { addInjuryHistory, assignPlayer, clearAllEvents, createUser, deleteEvent, deleteInjuryHistory, deletePlayerPhoto, deleteUser, getAssessment, getMe, getPlayerPhotoBlob, getPlayerPhotos, getSystemStatus, getUsers, logManualEvent, markAlertsRead, reopenEvent, resolveEvent, saveAssessment, updateInjuryHistory, uploadPlayerPhoto, type AssessmentInput, type InjuryHistoryInput } from './api/services'
 import { normalizeApiError } from './api/client'
@@ -617,12 +618,12 @@ export function Login() {
   const [googleBusy, setGoogleBusy] = useState(false)
   const f = useForm<z.infer<typeof ls>>({ resolver: zodResolver(ls) })
   usePageTitle('Login')
-  if (user) return <Navigate to={home[user.role]} replace />
+  if (user) return <Navigate to={homeOf(user)} replace />
   const go = f.handleSubmit(async (v) => {
     setErr('')
     try {
       const u = await login(v.username, v.password)
-      nav(home[u.role], { replace: true })
+      nav(homeOf(u), { replace: true })
     } catch (e) {
       setErr(normalizeApiError(e))
     }
@@ -631,7 +632,7 @@ export function Login() {
     setErr(''); setGoogleBusy(true)
     try {
       const u = await loginWithGoogle()
-      nav(home[u.role], { replace: true })
+      nav(homeOf(u), { replace: true })
     } catch (e) {
       setErr(normalizeApiError(e))
     } finally {
@@ -659,6 +660,7 @@ export function Login() {
             <li className="rounded-xl bg-slate-50 p-3"><b>Forgot your Google password?</b> Reset it at Google (accounts.google.com). AthleteGuard never stores it.</li>
             <li className="rounded-xl bg-slate-50 p-3"><b>"Not registered"?</b> Your Gmail has not been added yet. Coaches and players: ask your team owner or the administrator. Medical staff and team owners: ask the administrator.</li>
             <li className="rounded-xl bg-slate-50 p-3"><b>Password lost?</b> Ask the administrator to set a new one, or run <code>python reset_password.py</code> on the server.</li>
+            <li className="rounded-xl bg-slate-50 p-3"><b>Invited to rehab?</b> Open the invitation link from your therapist once to choose your password, then sign in here with your email.</li>
           </ul>
           <button className={btnS + ' w-full justify-center'} onClick={() => setForgot(false)}>Back to login</button>
         </div>
@@ -697,6 +699,7 @@ export function Login() {
         </div>
       )}
       <p className="mt-4 text-center text-xs text-slate-500">Don't have an account? Ask your organization's administrator.</p>
+      <p className="mt-1 text-center text-xs text-slate-500">Physiotherapist or doctor? <Link to="/rehab/register" className="font-semibold text-brand-600 hover:underline">Register for rehab</Link> · Invited patients: open the link from your therapist.</p>
     </div>
   )
 
@@ -2285,6 +2288,7 @@ export function Detail({ k }: { k: 'teams' | 'players' | 'reports' }) {
             : <PlayerHistory playerId={player.id} name={player.name} />
           ) : null}
       </Card>
+      {k === 'players' && player && <div className="mt-4"><RehabCard playerId={player.id} /></div>}
       {editing && player && <PlayerModal player={player} onClose={() => setEditing(false)} />}
     </>
   )
@@ -2443,6 +2447,8 @@ export function EventDetail({ collision = false }: { collision?: boolean }) {
           {TABS.map((x) => <button key={x} role="tab" aria-selected={t === x} onClick={() => setTab(x)} className={`whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-semibold transition ${t === x ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100 hover:text-navy-900'}`}>{x}</button>)}
         </div>
       </Card>
+      {/* injury -> rehab: status, and "Start rehab" for medical staff */}
+      {!collision && <div className="mt-4"><RehabCard eventId={e.id} /></div>}
 
       {t === 'Event video' && (
         <div className="mt-4 grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
@@ -2848,7 +2854,7 @@ export function ErrorPage({ kind }: { kind: '403' | '404' | 'network' | 'generic
   const I = { '403': Lock, '404': FileQuestion, network: WifiOff, generic: ServerCrash }[kind]
   const T = { '403': ['Access denied', 'You don’t have permission to access this page.'], '404': ['Page not found', 'The page you requested does not exist.'], network: ['Network unavailable', 'Check your connection and try again.'], generic: ['Something went wrong', 'An unexpected error occurred. Please try again.'] }[kind]
   usePageTitle(T[0])
-  return <div className="grid place-items-center py-20 text-center"><I className="text-slate-400" size={48} /><h1 className="mt-3 text-2xl font-bold">{T[0]}</h1><p className="mt-1 text-slate-500">{T[1]}</p><Link className={btnP + ' mt-5'} to={user ? home[user.role] : '/login'}>Back to dashboard</Link></div>
+  return <div className="grid place-items-center py-20 text-center"><I className="text-slate-400" size={48} /><h1 className="mt-3 text-2xl font-bold">{T[0]}</h1><p className="mt-1 text-slate-500">{T[1]}</p><Link className={btnP + ' mt-5'} to={user ? homeOf(user) : '/login'}>Back to dashboard</Link></div>
 }
 
 /* =====================================================================

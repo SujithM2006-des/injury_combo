@@ -47,11 +47,11 @@ export default function SessionReport() {
 
   const isTherapist = user.role === "THERAPIST";
   const back = isTherapist ? (
-    <Link to={`/therapist/patients/${s.patient_id}?tab=sessions`} className="back">
+    <Link to={`/rehab/therapist/patients/${s.patient_id}?tab=sessions`} className="back">
       ← Back to patient
     </Link>
   ) : (
-    <Link to="/patient" className="back">
+    <Link to="/rehab/patient" className="back">
       ← Back
     </Link>
   );

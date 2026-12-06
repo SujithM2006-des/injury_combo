@@ -166,11 +166,11 @@ export default function PatientDetail() {
   if (error) return <div className="alert alert-red">{error}</div>;
   if (!patient) return <p className="muted">Loading...</p>;
   const notActivated = patient.account_status === "INVITED" || patient.account_status === "DRAFT";
-  const planUrl = (from) => `/therapist/patients/${id}/plan/new${from ? `?from=${from}` : ""}`;
+  const planUrl = (from) => `/rehab/therapist/patients/${id}/plan/new${from ? `?from=${from}` : ""}`;
 
   return (
     <div>
-      <Link to="/therapist" className="back">
+      <Link to="/rehab/therapist" className="back">
         ← All patients
       </Link>
 
@@ -212,7 +212,7 @@ export default function PatientDetail() {
                 {patient.review_flags.map((f) => (
                   <li key={f.session_id}>
                     {fmtDate(f.date)} · {f.exercise_name} · {FLAG_LABEL[f.flag] || f.flag}
-                    {f.note ? ` - "${f.note}"` : ""} · <Link to={`/sessions/${f.session_id}`}>open</Link>
+                    {f.note ? ` - "${f.note}"` : ""} · <Link to={`/rehab/sessions/${f.session_id}`}>open</Link>
                   </li>
                 ))}
               </ul>
@@ -525,7 +525,7 @@ export default function PatientDetail() {
                     </td>
                     <td>{s.measured ? <FollowedBadge value={s.plan_followed} short /> : <span className="muted">-</span>}</td>
                     <td className="right">
-                      <Link className="btn btn-outline btn-sm" to={`/sessions/${s.id}`}>
+                      <Link className="btn btn-outline btn-sm" to={`/rehab/sessions/${s.id}`}>
                         Report
                       </Link>
                     </td>

@@ -8,7 +8,7 @@ export default function InviteLinkBox({ name, invitation, onClose }) {
   const [copied, setCopied] = useState(false);
   if (!invitation) return null;
 
-  const message = `Hello ${name}, your therapist has set up your ReHabRep home exercise account. Open this link to choose your password: ${invitation.url}`;
+  const message = `Hello ${name}, your therapist has set up your AthleteGuard Rehab home exercise account. Open this link to choose your password: ${invitation.url}`;
 
   async function copy() {
     try {

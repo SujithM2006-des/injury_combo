@@ -69,7 +69,7 @@ def therapist_patient(db: DbSession, therapist: User, patient_id: int) -> Patien
 
 
 def invite_link(token: str) -> str:
-    return f"{FRONTEND_URL}/invite/{token}"
+    return f"{FRONTEND_URL}/rehab/invite/{token}"
 
 
 def send_invitation(db: DbSession, therapist: User, patient: Patient) -> dict:

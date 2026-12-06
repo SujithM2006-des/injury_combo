@@ -1,3 +1,4 @@
+import { Logo as AgLogo } from "../../ui";
 // Small inline SVG icon set (stroke icons, 24x24 grid) - no icon library needed.
 const PATHS = {
   home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
@@ -80,18 +81,9 @@ export function LogoMark({ size = 40 }) {
   );
 }
 
+// The rehab screens are part of AthleteGuard: same logo as the rest of the app.
 export function Logo({ tagline = true, light = false }) {
-  return (
-    <span className={`logo ${light ? "logo-light" : ""}`}>
-      <LogoMark />
-      <span className="logo-text">
-        <span className="logo-name">
-          ReHab<b>Rep</b>
-        </span>
-        {tagline && <span className="logo-tag">Home physio, checked rep by rep.</span>}
-      </span>
-    </span>
-  );
+  return <AgLogo dark={light} tagline={tagline} size={36} />;  // light = on a dark background
 }
 
 // Coloured rounded square with an icon (stat cards, feature cards)

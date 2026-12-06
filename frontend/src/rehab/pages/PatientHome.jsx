@@ -143,7 +143,7 @@ export default function PatientHome() {
   if (error && !today) return <div className="alert alert-red">{error}</div>;
   if (!today) return <p className="muted">Loading...</p>;
 
-  const start = (p) => navigate(`/patient/session/${p.id}`);
+  const start = (p) => navigate(`/rehab/patient/session/${p.id}`);
   const paused = today.plan_status === "PAUSED";
   const ended = !today.plan_status || today.plan_status === "ENDED";
   const left = today.items.filter((i) => i.today_status !== "DONE").length;
@@ -174,7 +174,7 @@ export default function PatientHome() {
           <h1>Hello, {user.name.split(" ")[0]}</h1>
           <p>Your recovery dashboard. Follow your clinician-prescribed plan, one rep at a time.</p>
         </div>
-        <Link to="/safety" className="btn btn-outline">
+        <Link to="/rehab/safety" className="btn btn-outline">
           <Icon name="heart" size={18} /> Safety and help
         </Link>
       </div>
@@ -187,7 +187,7 @@ export default function PatientHome() {
           label="Today's Plan"
           value={today.items.length ? `${today.items.length - left}/${today.items.length}` : "-"}
           sub={today.items.length ? "exercises done today" : "nothing scheduled today"}
-          to="/patient/plan"
+          to="/rehab/patient/plan"
         />
         <Kpi
           icon="target"
@@ -204,7 +204,7 @@ export default function PatientHome() {
           sub={lastPain ? PAIN_WORD(lastPain.pain_score) : "no check-in yet"}
           valueClass={lastPain && lastPain.pain_score >= 7 ? "bad" : ""}
         />
-        <Kpi icon="activity" tone="blue" label="Sessions Completed" value={monthDone} sub="this month" to="/patient/sessions" />
+        <Kpi icon="activity" tone="blue" label="Sessions Completed" value={monthDone} sub="this month" to="/rehab/patient/sessions" />
       </div>
 
       {paused && (
@@ -227,7 +227,7 @@ export default function PatientHome() {
                   I can't exercise today
                 </button>
               )}
-              <PanelLink to="/patient/plan">View full plan</PanelLink>
+              <PanelLink to="/rehab/patient/plan">View full plan</PanelLink>
             </span>
           }
         >
@@ -285,7 +285,7 @@ export default function PatientHome() {
           </div>
         </Panel>
 
-        <Panel className="span-12" flush title="Recent Sessions" icon="history" action={<PanelLink to="/patient/sessions" />}>
+        <Panel className="span-12" flush title="Recent Sessions" icon="history" action={<PanelLink to="/rehab/patient/sessions" />}>
           {sessions.length === 0 ? (
             <p className="empty">No sessions yet. Press "Start session" above to begin.</p>
           ) : (

@@ -94,7 +94,7 @@ export default function TherapistReview() {
 
   return (
     <div>
-      <Link to="/admin/verification" className="back">
+      <Link to="/rehab/admin/verification" className="back">
         ← Verification queue
       </Link>
       <div className="page-head">

@@ -75,22 +75,22 @@ export default function Profile() {
 
   const quickActions = canManageSheets
     ? [
-        ["My patients", "/therapist/patients", "users"],
+        ["My patients", "/rehab/therapist/patients", "users"],
         ["Patient progress sheets", "#mark-sheets", "file"],
-        ["Safety and help", "/safety", "heart"],
+        ["Safety and help", "/rehab/safety", "heart"],
       ]
     : isDoctor
-      ? [["Verification details", "/therapist/verification", "badgeCheck"], ["Safety and help", "/safety", "heart"]]
+      ? [["Verification details", "/rehab/therapist/verification", "badgeCheck"], ["Safety and help", "/rehab/safety", "heart"]]
     : user?.role === "PATIENT"
       ? [
-          ["My exercise plan", "/patient/plan", "clipboard"],
-          ["Session history", "/patient/sessions", "history"],
-          ["Consent and settings", "/patient/settings", "settings"],
+          ["My exercise plan", "/rehab/patient/plan", "clipboard"],
+          ["Session history", "/rehab/patient/sessions", "history"],
+          ["Consent and settings", "/rehab/patient/settings", "settings"],
         ]
       : [
-          ["Admin dashboard", "/admin", "home"],
-          ["Manage clinicians", "/admin/therapists", "stethoscope"],
-          ["Manage administrators", "/admin/admins", "shield"],
+          ["Admin dashboard", "/rehab/admin", "home"],
+          ["Manage clinicians", "/rehab/admin/therapists", "stethoscope"],
+          ["Manage administrators", "/rehab/admin/admins", "shield"],
         ];
 
   const details = user ? [
@@ -119,10 +119,10 @@ export default function Profile() {
       {error && <div className="alert alert-red">{error}</div>}
       <nav className="profile-tabs" aria-label="Profile sections">
         <a className="profile-tab active" href="#profile-details"><Icon name="user" size={17} /> Profile</a>
-        {user?.role === "PATIENT" && <Link className="profile-tab" to="/patient/settings"><Icon name="settings" size={17} /> Privacy and settings</Link>}
-        {user?.role === "THERAPIST" && <Link className="profile-tab" to="/therapist/verification"><Icon name="badgeCheck" size={17} /> Credentials</Link>}
+        {user?.role === "PATIENT" && <Link className="profile-tab" to="/rehab/patient/settings"><Icon name="settings" size={17} /> Privacy and settings</Link>}
+        {user?.role === "THERAPIST" && <Link className="profile-tab" to="/rehab/therapist/verification"><Icon name="badgeCheck" size={17} /> Credentials</Link>}
         {canManageSheets && <a className="profile-tab" href="#mark-sheets"><Icon name="file" size={17} /> Mark sheets</a>}
-        {user?.role === "ADMIN" && <Link className="profile-tab" to="/admin/admins"><Icon name="shield" size={17} /> Administration</Link>}
+        {user?.role === "ADMIN" && <Link className="profile-tab" to="/rehab/admin/admins"><Icon name="shield" size={17} /> Administration</Link>}
       </nav>
 
       <section className="profile-hero" id="profile-details">
@@ -133,7 +133,7 @@ export default function Profile() {
             <h2>{user.name}</h2>
             <div className="profile-role"><Icon name={user.role === "PATIENT" ? "user" : user.role === "ADMIN" ? "shield" : "stethoscope"} size={16} /> {roleName(user)} <span>·</span> {user.therapist?.status === "APPROVED" ? "Verified clinician" : user.status === "ACTIVE" ? "Active account" : user.status}</div>
           </div>
-          <Link className="btn btn-outline profile-settings-link" to={user.role === "PATIENT" ? "/patient/settings" : user.role === "THERAPIST" ? "/therapist/verification" : "/admin"}>
+          <Link className="btn btn-outline profile-settings-link" to={user.role === "PATIENT" ? "/rehab/patient/settings" : user.role === "THERAPIST" ? "/rehab/therapist/verification" : "/rehab/admin"}>
             <Icon name={user.role === "PATIENT" ? "settings" : "badgeCheck"} size={17} />
             {user.role === "PATIENT" ? "Privacy and settings" : user.role === "THERAPIST" ? "Credentials" : "Admin dashboard"}
           </Link>
@@ -185,7 +185,7 @@ export default function Profile() {
           </div>}
           {produced && sessions && <div className="mark-sheet print-area">
             <div className="mark-sheet-heading">
-              <div><p className="muted small">ReHabRep · Rehabilitation progress</p><h2>Patient mark sheet</h2></div>
+              <div><p className="muted small">AthleteGuard Rehab · Rehabilitation progress</p><h2>Patient mark sheet</h2></div>
               <button className="btn btn-outline no-print" onClick={() => window.print()}>Print / Save as PDF</button>
             </div>
             <div className="mark-sheet-person">

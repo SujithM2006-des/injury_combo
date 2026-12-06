@@ -178,7 +178,7 @@ export default function ExerciseSession() {
     e.preventDefault();
     try {
       await api.skipToday({ plan_id: item.id, reason: notWell.trim() || null, not_well: true, client_request_id: newRequestId() });
-      navigate("/patient");
+      navigate("/rehab/patient");
     } catch (err) {
       setError(err.message);
     }
@@ -239,7 +239,7 @@ export default function ExerciseSession() {
   if (!item) {
     return (
       <div className="session-page">
-        <Link to="/patient" className="back">
+        <Link to="/rehab/patient" className="back">
           ← Today
         </Link>
         {error ? <div className="alert alert-red">{error}</div> : <p className="muted">Loading...</p>}
@@ -250,7 +250,7 @@ export default function ExerciseSession() {
   return (
     <div className="session-page">
       {stage !== "tracked" && (
-        <Link to="/patient" className="back">
+        <Link to="/rehab/patient" className="back">
           ← Today
         </Link>
       )}
@@ -311,7 +311,7 @@ export default function ExerciseSession() {
           {cameraAllowed ? (
             <>
               <p className="muted">
-                Your live video appears below on this page. ReHabRep counts your reps and gives spoken cues. Stand{" "}
+                Your live video appears below on this page. AthleteGuard Rehab counts your reps and gives spoken cues. Stand{" "}
                 {item.view === "side" ? "side-on to" : "facing"} the camera with your{" "}
                 {item.joint ? item.joint.toLowerCase() : "body part"} clearly visible, in good light.
               </p>
@@ -333,8 +333,8 @@ export default function ExerciseSession() {
             </>
           ) : (
             <p className="muted">
-              Camera use is off in your consent choices. Turn it on in <Link to="/patient/settings">Settings</Link> to
-              exercise with ReHabRep.
+              Camera use is off in your consent choices. Turn it on in <Link to="/rehab/patient/settings">Settings</Link> to
+              exercise with AthleteGuard Rehab.
             </p>
           )}
         </div>
@@ -390,10 +390,10 @@ export default function ExerciseSession() {
             </div>
           )}
           <div className="row-gap">
-            <Link className="btn btn-primary" to="/patient">
+            <Link className="btn btn-primary" to="/rehab/patient">
               Done
             </Link>
-            <Link className="btn btn-outline" to={`/sessions/${session.id}`}>
+            <Link className="btn btn-outline" to={`/rehab/sessions/${session.id}`}>
               View report
             </Link>
           </div>

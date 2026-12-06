@@ -72,7 +72,7 @@ export default function PatientPlan() {
     load();
   }, []);
 
-  const start = (p) => navigate(`/patient/session/${p.id}`);
+  const start = (p) => navigate(`/rehab/patient/session/${p.id}`);
   const paused = today && today.plan_status === "PAUSED";
 
   return (

@@ -44,10 +44,10 @@ export default function AdminOverview() {
           <p>Verify clinicians, manage accounts and keep an eye on how the platform is used.</p>
         </div>
         <div className="dash-actions">
-          <Link className="btn btn-outline" to="/admin/audit">
+          <Link className="btn btn-outline" to="/rehab/admin/audit">
             <Icon name="file" size={18} /> Audit log
           </Link>
-          <Link className="btn btn-primary" to="/admin/verification">
+          <Link className="btn btn-primary" to="/rehab/admin/verification">
             <Icon name="badgeCheck" size={18} /> Verification queue{pending ? ` (${pending})` : ""}
           </Link>
         </div>
@@ -56,19 +56,19 @@ export default function AdminOverview() {
       {pending > 0 && (
         <div className="alert alert-amber">
           <b>{pending}</b> clinician{pending > 1 ? "s are" : " is"} waiting for verification.{" "}
-          <Link to="/admin/verification">Review now →</Link>
+          <Link to="/rehab/admin/verification">Review now →</Link>
         </div>
       )}
 
       <div className="kpis">
-        <Kpi icon="users" label="Patients" value={o.patients_total} sub={`${attention.length} need attention`} to="/admin/patients" />
+        <Kpi icon="users" label="Patients" value={o.patients_total} sub={`${attention.length} need attention`} to="/rehab/admin/patients" />
         <Kpi
           icon="stethoscope"
           tone="teal"
           label="Clinicians"
           value={o.therapists_by_status.APPROVED || 0}
           sub={`verified · ${pending} pending`}
-          to="/admin/therapists"
+          to="/rehab/admin/therapists"
         />
         <Kpi icon="activity" tone="blue" label="Sessions" value={o.sessions_last_7_days} sub={`last 7 days · ${o.sessions_total} in total`} />
         <Kpi
@@ -104,7 +104,7 @@ export default function AdminOverview() {
           </p>
         </Panel>
 
-        <Panel className="span-8" title="Recent Activity" icon="file" action={<PanelLink to="/admin/audit">Full audit log</PanelLink>}>
+        <Panel className="span-8" title="Recent Activity" icon="file" action={<PanelLink to="/rehab/admin/audit">Full audit log</PanelLink>}>
           {audit.length === 0 ? (
             <p className="empty">No activity yet.</p>
           ) : (
@@ -129,7 +129,7 @@ export default function AdminOverview() {
           )}
         </Panel>
 
-        <Panel className="span-12" flush title="Clinician Management" icon="stethoscope" action={<PanelLink to="/admin/therapists" />}>
+        <Panel className="span-12" flush title="Clinician Management" icon="stethoscope" action={<PanelLink to="/rehab/admin/therapists" />}>
           {therapists.length === 0 ? (
             <p className="empty">No clinicians registered yet.</p>
           ) : (
@@ -166,7 +166,7 @@ export default function AdminOverview() {
                         <VerificationBadge status={t.verification.status} />
                       </td>
                       <td className="right">
-                        <Link className="btn btn-outline btn-sm" to={`/admin/therapists/${t.id}`}>
+                        <Link className="btn btn-outline btn-sm" to={`/rehab/admin/therapists/${t.id}`}>
                           View
                         </Link>
                       </td>
@@ -178,7 +178,7 @@ export default function AdminOverview() {
           )}
         </Panel>
 
-        <Panel className="span-12" flush title="Patients Needing Attention" icon="alert" action={<PanelLink to="/admin/patients" />}>
+        <Panel className="span-12" flush title="Patients Needing Attention" icon="alert" action={<PanelLink to="/rehab/admin/patients" />}>
           {attention.length === 0 ? (
             <p className="empty">No patient is flagged for low adherence, high pain or a review.</p>
           ) : (

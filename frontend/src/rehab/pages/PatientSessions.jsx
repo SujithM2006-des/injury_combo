@@ -47,7 +47,7 @@ export function SessionsTable({ sessions }) {
                 <PainBadge score={s.pain_score} />
               </td>
               <td className="right">
-                <Link className="btn btn-outline btn-sm" to={`/sessions/${s.id}`}>
+                <Link className="btn btn-outline btn-sm" to={`/rehab/sessions/${s.id}`}>
                   View
                 </Link>
               </td>

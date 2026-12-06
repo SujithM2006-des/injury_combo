@@ -184,7 +184,7 @@ export default function TherapistDashboard() {
       tag: FLAG_LABEL[f.flag] || f.flag,
       tone: f.flag === "PAIN_STOP" ? "red" : "amber",
       date: f.date,
-      to: `/sessions/${f.session_id}`,
+      to: `/rehab/sessions/${f.session_id}`,
     })),
     ...painSessions.map((s) => ({
       key: `p${s.id}`,
@@ -193,7 +193,7 @@ export default function TherapistDashboard() {
       tag: `Pain ${s.pain_score}/10`,
       tone: "red",
       date: s.ended_at,
-      to: `/sessions/${s.id}`,
+      to: `/rehab/sessions/${s.id}`,
     })),
   ].sort((a, b) => new Date(b.date) - new Date(a.date));
 
@@ -205,11 +205,11 @@ export default function TherapistDashboard() {
           <p>Monitor your patients, review session performance and manage rehabilitation plans.</p>
         </div>
         <div className="dash-actions">
-          <Link className="btn btn-outline" to="/therapist/patients?add=1">
+          <Link className="btn btn-outline" to="/rehab/therapist/patients?add=1">
             <Icon name="plus" size={18} /> Add patient
           </Link>
           {planFor && (
-            <Link className="btn btn-primary" to={`/therapist/patients/${planFor}/plan/new`}>
+            <Link className="btn btn-primary" to={`/rehab/therapist/patients/${planFor}/plan/new`}>
               <Icon name="clipboard" size={18} /> Create prescription
             </Link>
           )}
@@ -217,7 +217,7 @@ export default function TherapistDashboard() {
       </div>
 
       <div className="kpis">
-        <Kpi icon="users" label="My Patients" value={patients.length} sub={`${active} active`} to="/therapist/patients" />
+        <Kpi icon="users" label="My Patients" value={patients.length} sub={`${active} active`} to="/rehab/therapist/patients" />
         <Kpi
           icon="chart"
           tone="teal"
@@ -261,7 +261,7 @@ export default function TherapistDashboard() {
         >
           {patients.length === 0 ? (
             <p className="empty">
-              No patients yet. <Link to="/therapist/patients?add=1">Add your first patient</Link>.
+              No patients yet. <Link to="/rehab/therapist/patients?add=1">Add your first patient</Link>.
             </p>
           ) : (
             <div className="table-scroll">
@@ -302,7 +302,7 @@ export default function TherapistDashboard() {
                         </td>
                         <td>{lastPain ? <PainBadge score={lastPain.pain_score} /> : <span className="muted">-</span>}</td>
                         <td className="right">
-                          <Link className="btn btn-outline btn-sm" to={`/therapist/patients/${p.id}`}>
+                          <Link className="btn btn-outline btn-sm" to={`/rehab/therapist/patients/${p.id}`}>
                             View
                           </Link>
                         </td>
@@ -314,7 +314,7 @@ export default function TherapistDashboard() {
               {shown.length === 0 && <p className="empty">No patient matches "{query}".</p>}
               {shown.length > 8 && (
                 <p className="empty">
-                  <PanelLink to="/therapist/patients">See all {shown.length} patients</PanelLink>
+                  <PanelLink to="/rehab/therapist/patients">See all {shown.length} patients</PanelLink>
                 </p>
               )}
             </div>
@@ -333,7 +333,7 @@ export default function TherapistDashboard() {
           ) : (
             <div className="list">
               {all.slice(0, 5).map((s) => (
-                <Link key={s.id} to={`/sessions/${s.id}`} className="list-row">
+                <Link key={s.id} to={`/rehab/sessions/${s.id}`} className="list-row">
                   <Avatar name={s.patient.name} />
                   <span className="list-main">
                     <span className="list-title">{s.patient.name}</span>
@@ -369,16 +369,16 @@ export default function TherapistDashboard() {
 
         <Panel className="span-4" title="Quick Actions" icon="list">
           <div className="quick-grid">
-            <button className="quick" onClick={() => navigate("/therapist/patients?add=1")}>
+            <button className="quick" onClick={() => navigate("/rehab/therapist/patients?add=1")}>
               <IconTile name="plus" tone="violet" /> Add patient
             </button>
-            <button className="quick" onClick={() => navigate("/therapist/exercises")}>
+            <button className="quick" onClick={() => navigate("/rehab/therapist/exercises")}>
               <IconTile name="library" tone="teal" /> Exercise library
             </button>
-            <button className="quick" onClick={() => navigate("/therapist/patients")}>
+            <button className="quick" onClick={() => navigate("/rehab/therapist/patients")}>
               <IconTile name="users" tone="blue" /> All patients
             </button>
-            <button className="quick" onClick={() => navigate("/safety")}>
+            <button className="quick" onClick={() => navigate("/rehab/safety")}>
               <IconTile name="heart" tone="red" /> Safety info
             </button>
           </div>
@@ -394,7 +394,7 @@ export default function TherapistDashboard() {
                       </option>
                     ))}
                   </select>
-                  <button className="btn btn-primary" onClick={() => navigate(`/therapist/patients/${planFor}/plan/new`)}>
+                  <button className="btn btn-primary" onClick={() => navigate(`/rehab/therapist/patients/${planFor}/plan/new`)}>
                     Go
                   </button>
                 </span>

@@ -157,7 +157,7 @@ export default function TherapistPatients() {
           {alerts.map((p, i) => (
             <span key={p.id}>
               {i > 0 && ", "}
-              <Link to={`/therapist/patients/${p.id}`}>{p.name}</Link>
+              <Link to={`/rehab/therapist/patients/${p.id}`}>{p.name}</Link>
               {p.pain_alert
                 ? " (high pain reported)"
                 : flagged(p)
@@ -255,7 +255,7 @@ export default function TherapistPatients() {
                       <AdherenceBadge badge={p.badge} />
                     </td>
                     <td className="right">
-                      <Link className="btn btn-outline btn-sm" to={`/therapist/patients/${p.id}`}>
+                      <Link className="btn btn-outline btn-sm" to={`/rehab/therapist/patients/${p.id}`}>
                         Open
                       </Link>
                     </td>

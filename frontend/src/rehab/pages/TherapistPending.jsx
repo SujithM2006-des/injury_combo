@@ -38,7 +38,7 @@ export default function TherapistPending() {
     try {
       const me = await api.me();
       updateUser(me);
-      if (homeFor(me) !== "/therapist/verification") return navigate(homeFor(me));
+      if (homeFor(me) !== "/rehab/therapist/verification") return navigate(homeFor(me));
       await load();
       setMsg("Still waiting for an admin decision.");
     } catch (e) {

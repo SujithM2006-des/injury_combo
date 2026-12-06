@@ -6,7 +6,7 @@ export default function SafetyNote({ onStop, stopLabel = "Stop" }) {
     <div className="safety-note" role="note">
       <span>
         <b>Stop if you feel sharp, worsening or unusual pain.</b> In an emergency call <b>108</b>.{" "}
-        <Link to="/safety" target="_blank">
+        <Link to="/rehab/safety" target="_blank">
           Safety and help
         </Link>
       </span>

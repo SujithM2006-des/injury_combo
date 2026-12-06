@@ -22,7 +22,7 @@ export default function ConsentPage() {
     try {
       const u = await api.giveConsent(text.version, camera);
       updateUser(u);
-      navigate("/patient");
+      navigate("/rehab/patient");
     } catch (e) {
       setError(e.message);
       setBusy(false);
@@ -50,7 +50,7 @@ export default function ConsentPage() {
           ))}
           <p className="small">
             Safety: stop if you feel sharp, worsening or unusual pain. In an emergency call 108.{" "}
-            <Link to="/safety">Read the safety page</Link>
+            <Link to="/rehab/safety">Read the safety page</Link>
           </p>
           <p className="muted small">
             Consent text version {text.version}. {text.review_note}

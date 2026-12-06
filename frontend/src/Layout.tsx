@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom'
 import { MonitorPlay } from 'lucide-react'
-import { LayoutDashboard, Users, Shield, Video, Activity, Zap, Bell, FileText, UserCog, Server, Settings, Menu, PanelLeft, Search, LogOut, HelpCircle, ChevronDown, UserRound, History, Info, X, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Users, Shield, Video, Activity, Zap, Bell, FileText, UserCog, Server, Settings, Menu, PanelLeft, Search, LogOut, HelpCircle, ChevronDown, UserRound, History, Info, X, HeartPulse, BadgeCheck, ClipboardList, Dumbbell, LifeBuoy, ScrollText, Stethoscope, type LucideIcon } from 'lucide-react'
 import { useAuth, home } from './auth'
 import type { InjuryEvent, Role } from './types'
 import { useQueryClient } from '@tanstack/react-query'
@@ -9,6 +9,7 @@ import { useAlertReads, useDetector, useEvents } from './queries'
 import { markAlertsRead } from './api/services'
 import { Badge, Logo, LogoMark, RiskBadge, useDismiss } from './ui'
 import { fmtVideo, identText } from './pages'
+import { isPendingClinician, useRehabProfile, type RehabProfile } from './rehab/profile'
 
 /* ---------- identification updates ----------
  * A fall saved as "Unidentified" and named a few seconds later (jersey, face, Gemini or staff)
@@ -47,6 +48,38 @@ export const navFor = (r: Role): N[] => {
   return [dash, live, ...navRest(r)]
 }
 
+/** Rehab (RehabRep) part of the menu, from the login's rehab profile. */
+export const rehabNavFor = (r: Role, p: RehabProfile | null): N[] => {
+  const progress: N = { label: 'Rehab progress', to: '/rehab/team', icon: HeartPulse }
+  const safety: N = { label: 'Safety and help', to: '/rehab/safety', icon: LifeBuoy }
+  if (r === 'COACH' || r === 'OWNER') return [progress]
+  if (!p) return []
+  if (p.role === 'ADMIN') return [
+    { label: 'Rehab overview', to: '/rehab/admin', icon: Stethoscope },
+    { label: 'Clinician checks', to: '/rehab/admin/verification', icon: BadgeCheck },
+    { label: 'Rehab patients', to: '/rehab/admin/patients', icon: Users },
+    progress,
+    { label: 'Rehab audit log', to: '/rehab/admin/audit', icon: ScrollText },
+  ]
+  if (p.role === 'THERAPIST') return isPendingClinician(p)
+    ? [{ label: 'Verification status', to: '/rehab/therapist/verification', icon: BadgeCheck }]
+    : [
+      { label: 'Rehab dashboard', to: '/rehab/therapist', icon: Stethoscope },
+      { label: 'Rehab patients', to: '/rehab/therapist/patients', icon: Users },
+      { label: 'Exercise library', to: '/rehab/therapist/exercises', icon: Dumbbell },
+      progress,
+      safety,
+    ]
+  if (!p.patient_id) return [{ label: 'My rehab', to: '/rehab/not-started', icon: HeartPulse }]
+  return [
+    { label: 'My rehab', to: '/rehab/patient', icon: HeartPulse },
+    { label: 'Exercise plan', to: '/rehab/patient/plan', icon: ClipboardList },
+    { label: 'Session history', to: '/rehab/patient/sessions', icon: History },
+    { label: 'Rehab settings', to: '/rehab/patient/settings', icon: Settings },
+    safety,
+  ]
+}
+
 const navRest = (r: Role): N[] => {
   const set: N = { label: 'Settings', to: '/settings', icon: Settings }
   const rep: N = { label: 'Reports', to: '/reports', icon: FileText }
@@ -67,6 +100,7 @@ const navRest = (r: Role): N[] => {
 
 export default function Layout() {
   const { user, logout } = useAuth()
+  const rehab = useRehabProfile()
   const nav = useNavigate()
   const [collapsed, setCollapsed] = useState(false)
   const [drawer, setDrawer] = useState(false)
@@ -108,7 +142,10 @@ export default function Layout() {
 
   if (!user) return <Navigate to="/login" replace />
 
-  const items = navFor(user.role)
+  // a clinician who registered themselves sees only their verification page until an admin approves them
+  const pending = user.role === 'MEDICAL' && isPendingClinician(rehab)
+  const items = pending ? [] : navFor(user.role)
+  const rehabItems = user.dev ? [] : rehabNavFor(user.role, rehab)
   const RISKS = ['HIGH', 'MEDIUM', 'LOW']
   const readIds = new Set(reads.data ?? [])
   const high = staff
@@ -132,9 +169,12 @@ export default function Layout() {
         <div className={`flex h-[72px] shrink-0 items-center border-b border-white/[.07] ${wide ? 'px-5' : 'justify-center'}`}>{wide ? <Logo size={32} /> : <LogoMark size={32} />}</div>
         {wide && <p className="px-6 pb-2 pt-6 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Menu</p>}
         <ul className={`ag-scroll flex-1 space-y-1 overflow-y-auto px-3 ${wide ? 'pb-4' : 'py-6'}`}>
-          {items.map((i) => (
+          {[...items, ...rehabItems].map((i, n) => (
             <li key={i.to}>
-              <NavLink to={i.to} onClick={() => setDrawer(false)} title={i.label} className={({ isActive }) => link(isActive)}>
+              {n === items.length && (wide
+                ? <p className="px-3 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Rehab</p>
+                : <hr className="mx-3 my-3 border-white/[.07]" />)}
+              <NavLink to={i.to} end={i.to === '/rehab/admin' || i.to === '/rehab/therapist' || i.to === '/rehab/patient'} onClick={() => setDrawer(false)} title={i.label} className={({ isActive }) => link(isActive)}>
                 <i.icon size={19} className="shrink-0" />{wide && i.label}
                 {i.to === '/live' && isLive && (wide
                   ? <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />LIVE</span>

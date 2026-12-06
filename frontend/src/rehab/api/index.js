@@ -1,12 +1,10 @@
 // ReHabRep API layer - screens import ONLY from here (or from ../api.js, which re-exports this).
-// Each function picks mock or live mode from config.js. In live mode mock data can never appear.
+// Every path is under /rehab on the AthleteGuard API (see client.js).
 
-import { isMock } from "./config.js";
 import { request } from "./client.js";
 import { mapAudit, mapList, mapPatient, mapPlan, mapPrescription, mapSession, mapTherapist, mapUser } from "./mappers.js";
-import { mock } from "./mock/index.js";
 
-export { config, isMock } from "./config.js";
+export { config } from "./config.js";
 export { ApiError } from "./client.js";
 export { getUser, saveLogin, updateUser, logout, homeFor } from "./session.js";
 
@@ -14,11 +12,6 @@ const live = {
   health: () => request("GET", "/health", { auth: false }),
 
   // auth + registration
-  login: (email, password) =>
-    request("POST", "/auth/login", { json: { email, password }, auth: false }).then((r) => ({
-      ...r,
-      user: mapUser(r.user),
-    })),
   me: () => request("GET", "/me").then(mapUser),
   registrationConfig: () => request("GET", "/config/registration", { auth: false }),
   registerTherapist: (formData) => request("POST", "/auth/register-therapist", { form: formData, auth: false }),
@@ -101,7 +94,7 @@ const live = {
   adminAuditLog: (limit = 200) => request("GET", `/admin/audit-log?limit=${limit}`).then(mapList(mapAudit)),
 };
 
-export const api = isMock ? mock : live;
+export const api = live;
 
 // ---------- small display helpers ----------
 export function fmtDate(iso) {

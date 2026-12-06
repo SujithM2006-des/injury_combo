@@ -3,9 +3,11 @@ import { useQuery } from '@tanstack/react-query'
 import { getAlertReads, getAssessments, getDetectorProgress, getEvents, getInjuryHistory, getLiveFrame, getMatches, getPlayers, getTeams } from './api/services'
 import { devMode, tokenStore } from './api/client'
 import type { InjuryEvent } from './types'
+import { getRehabProfile, isPendingClinician } from './rehab/profile'
 
 // Nothing is fetched without a login (logged out, or the developer preview).
-const on = () => !devMode.get() && !!tokenStore.get()
+// match data: off in the dev preview, when signed out, and for a clinician still waiting for verification
+const on = () => !devMode.get() && !!tokenStore.get() && !isPendingClinician(getRehabProfile())
 
 /** Match name without the date the backend adds ("fall_test - 19 Oct 2026 17:30" -> "fall_test"). */
 const baseMatch = (m: string | null) => (m ?? '').replace(/\s+-\s+\d{1,2}\s+\w{3}\s+\d{4}.*$/, '').trim().toLowerCase()

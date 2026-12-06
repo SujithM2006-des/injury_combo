@@ -160,7 +160,7 @@ export default function PrescriptionBuilder() {
 
   function cancel() {
     if (dirty && !window.confirm("Discard your changes to this plan?")) return;
-    navigate(`/therapist/patients/${id}?tab=plan`);
+    navigate(`/rehab/therapist/patients/${id}?tab=plan`);
   }
 
   async function save(status) {
@@ -188,7 +188,7 @@ export default function PrescriptionBuilder() {
         })),
       });
       setDirty(false);
-      navigate(`/therapist/patients/${id}?tab=plan`);
+      navigate(`/rehab/therapist/patients/${id}?tab=plan`);
     } catch (err) {
       setSaveError(err.message);
       setSaving(false);
@@ -200,7 +200,7 @@ export default function PrescriptionBuilder() {
 
   return (
     <div className="builder">
-      <Link to={`/therapist/patients/${id}?tab=plan`} className="back">
+      <Link to={`/rehab/therapist/patients/${id}?tab=plan`} className="back">
         ← {patient.name}
       </Link>
       <div className="page-head">

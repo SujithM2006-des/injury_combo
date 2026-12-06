@@ -53,7 +53,7 @@ export default function SafetyPage({ embedded = false }) {
           </p>
         </Panel>
 
-        <Panel className="span-6" title="What ReHabRep does - and does not do" icon="shield">
+        <Panel className="span-6" title="What AthleteGuard Rehab does - and does not do" icon="shield">
           <ul className="check-list">
             <li>It counts repetitions and estimates joint angles from the camera. Angles are approximate.</li>
             <li>It shares your results and pain scores with your own therapist.</li>

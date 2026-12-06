@@ -1,53 +1,32 @@
-// Login token + current user, kept in the browser (localStorage).
-// Every read/write is wrapped in try/catch so private windows don't crash the app.
+// RehabRep screens use the ONE AthleteGuard login. This file keeps the names the screens import
+// (getUser, saveLogin, updateUser, logout, homeFor) on top of ../profile.ts.
+//   getUser()      the rehab profile of the signed-in login (GET /rehab/me), or null
+//   saveLogin()    an invitation was accepted: start the AthleteGuard session from its login answer
 
-const TOKEN_KEY = "rehabrep_token";
-const USER_KEY = "rehabrep_user";
+import { clearRehabProfile, getRehabProfile, rehabHome, setRehabProfile, startSession } from "../profile";
+import { tokenStore } from "../../api/client";
 
 export function getToken() {
-  try {
-    return localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
+  return tokenStore.get();
 }
 
 export function getUser() {
-  try {
-    return JSON.parse(localStorage.getItem(USER_KEY));
-  } catch {
-    return null;
-  }
+  return getRehabProfile();
 }
 
-export function saveLogin(token, user) {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
-  } catch {
-    /* ignore */
-  }
+export function saveLogin(login, user) {
+  if (login && login.access_token) startSession(login);
+  if (user) setRehabProfile(user);
 }
 
 export function updateUser(user) {
-  saveLogin(null, user);
+  setRehabProfile(user);
 }
 
 export function logout() {
-  try {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-  } catch {
-    /* ignore */
-  }
+  clearRehabProfile();
 }
 
 export function homeFor(user) {
-  if (!user) return "/login";
-  if (user.role === "ADMIN") return "/admin";
-  if (user.role === "THERAPIST") {
-    return user.therapist && user.therapist.status === "APPROVED" ? "/therapist" : "/therapist/verification";
-  }
-  if (user.role === "PATIENT" && (!user.consent || user.consent.needs_consent)) return "/patient/consent";
-  return "/patient";
+  return rehabHome(user || null);
 }

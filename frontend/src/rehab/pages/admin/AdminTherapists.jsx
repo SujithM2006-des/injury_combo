@@ -100,7 +100,7 @@ export default function AdminTherapists({ queue }) {
                     </td>
                     <td>{t.patient_count}</td>
                     <td className="right nowrap">
-                      <Link className="btn btn-primary btn-sm" to={`/admin/therapists/${t.id}`}>
+                      <Link className="btn btn-primary btn-sm" to={`/rehab/admin/therapists/${t.id}`}>
                         {v.status === "PENDING" ? "Review" : "Open"}
                       </Link>{" "}
                       <button
