@@ -1,0 +1,29 @@
+# ---------- Backend ----------
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg2-binary
+pydantic
+python-jose[cryptography]
+passlib[bcrypt]
+bcrypt==4.0.1
+cryptography          # AES-256-GCM encryption of the stored data (crypto_store.py)
+
+# ---------- Detection ----------
+# For GPU: install the CUDA build of torch FIRST from pytorch.org,
+# otherwise ultralytics pulls in the CPU-only build.
+ultralytics
+opencv-python
+numpy
+requests
+
+# ---------- Player identification (jersey + face) ----------
+easyocr
+deepface
+tf-keras
+
+# ---------- Gemini second opinion ----------
+google-genai
+
+# ---------- WhatsApp alerts ----------
+selenium
