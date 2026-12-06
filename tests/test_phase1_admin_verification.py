@@ -9,9 +9,9 @@ Run from D:\\PROJECT\\KSR (venv active):
 import pytest
 from fastapi.testclient import TestClient
 
-import seed
-from api import app
-from seed import demo_pdf
+from rehab import seed
+from rehab.api import app
+from rehab.seed import demo_pdf
 
 
 @pytest.fixture(scope="module")
@@ -102,7 +102,7 @@ def test_access_denied_for_wrong_roles(client):
 def test_document_requires_admin_and_is_encrypted_on_disk(client):
     import os
 
-    from crud import CREDENTIAL_DIR
+    from rehab.crud import CREDENTIAL_DIR
 
     files = os.listdir(CREDENTIAL_DIR)
     assert files

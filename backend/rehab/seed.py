@@ -18,7 +18,7 @@ All of this is SYNTHETIC DEMO DATA - not real people, not real credentials.
 import os
 from datetime import datetime
 
-from crud import (
+from .crud import (
     create_patient,
     create_plan,
     create_therapist,
@@ -30,8 +30,8 @@ from crud import (
     registration_kind,
     save_credential_document,
 )
-from database import DATABASE_URL, SessionLocal, init_db
-from models import Patient
+from .database import DATABASE_URL, SessionLocal, init_db
+from .models import Patient
 
 ADMIN = {
     "name": "ReHabRep Admin (demo)",

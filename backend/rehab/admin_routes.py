@@ -26,12 +26,12 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Respon
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session as DbSession
 
-from clock import iso_utc
-from crud import (
+from .clock import iso_utc
+from .accounts import email_in_use
+from .crud import (
     DOCUMENT_LABELS,
     create_user,
     credential_documents,
-    get_user_by_email,
     list_audit,
     log_action,
     missing_documents,
@@ -39,11 +39,11 @@ from crud import (
     required_documents,
     save_credential_document,
 )
-from database import get_db
-from models import Patient, Session, TherapistProfile, User
-from security import require_admin, therapist_status_out
-from serializers import HIGH_PAIN, patient_summary
-from therapist_routes import read_document
+from .database import get_db
+from .models import Patient, Session, TherapistProfile, User
+from .security import require_admin, therapist_status_out
+from .serializers import HIGH_PAIN, patient_summary
+from .therapist_routes import read_document
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -304,7 +304,7 @@ def list_admins(admin: User = Depends(require_admin), db: DbSession = Depends(ge
 
 @router.post("/admins", status_code=201)
 def add_admin(body: AdminIn, admin: User = Depends(require_admin), db: DbSession = Depends(get_db)):
-    if get_user_by_email(db, body.email):
+    if email_in_use(db, body.email):  # a RehabRep account or an AthleteGuard login
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
     new_admin = create_user(db, body.name, body.email, body.password, "ADMIN")
     log_action(db, admin.id, "ADMIN_CREATED", "USER", new_admin.id, None)

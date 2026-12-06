@@ -38,14 +38,24 @@ from datetime import datetime
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.types import Text, TypeDecorator
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 KEY_DIR = os.path.join(PROJECT_ROOT, "secrets")
 KEY_FILE = os.path.join(KEY_DIR, "rehabrep.key")
 UNREADABLE = "[encrypted - wrong key]"
 
 
 def _load_key() -> bytes:
+    """
+    1. REHABREP_ENC_KEY (environment or the project's .env)  - a key from a stand-alone RehabRep install
+    2. secrets/rehabrep.key                                     - same, kept as a file
+    3. otherwise derived from AthleteGuard's master key ATHLETEGUARD_DATA_KEY, so a new install
+       needs only that one key (crypto_store.py --new-key).
+    """
     env_key = os.getenv("REHABREP_ENC_KEY")
+    if not env_key:
+        from database import _from_env_file  # AthleteGuard's .env reader
+
+        env_key = _from_env_file("REHABREP_ENC_KEY")
     if env_key:
         return env_key.strip().encode()
 
@@ -53,13 +63,15 @@ def _load_key() -> bytes:
         with open(KEY_FILE, "rb") as f:
             return f.read().strip()
 
-    # First run: create a new random key and save it
-    os.makedirs(KEY_DIR, exist_ok=True)
-    key = Fernet.generate_key()
-    with open(KEY_FILE, "wb") as f:
-        f.write(key)
-    print(f"[CRYPTO] New encryption key created: {KEY_FILE}  (back this file up!)")
-    return key
+    import hmac as _hmac
+
+    from crypto_store import _read_env_key  # AthleteGuard master key
+
+    raw = _read_env_key()
+    if not raw:
+        raise RuntimeError("ATHLETEGUARD_DATA_KEY is not set. Create it once with:  python backend/crypto_store.py --new-key")
+    master = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
+    return base64.urlsafe_b64encode(_hmac.new(master, b"rehabrep-fernet-v1", hashlib.sha256).digest())
 
 
 _KEY = _load_key()

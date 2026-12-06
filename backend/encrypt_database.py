@@ -12,7 +12,7 @@ What it does:
          own id stays a plain number; the foreign-key constraints are removed)
        - every value is encrypted with AES-256-GCM
        - users get username_lookup (keyed hash used to find a login)
-  3. Encrypts the JSON stores in output/ and the names in src/player_identifications.db
+  3. Encrypts the JSON stores in output/ and the names in detector/player_identifications.db
 
 Safe to run again: values that are already encrypted are left alone.
 Tip: also take a normal Postgres backup first:  pg_dump -U injury_app_user injury_detection_db > before.sql
@@ -32,7 +32,7 @@ import models  # noqa: F401  (registers the tables)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT_DIR = os.path.join(PROJECT_ROOT, "output")
 BACKUP_FILE = os.path.join(OUTPUT_DIR, "db_backup_before_encryption.json")
-ID_DB = os.path.join(PROJECT_ROOT, "src", "player_identifications.db")
+ID_DB = os.path.join(PROJECT_ROOT, "detector", "player_identifications.db")
 
 JSON_STORES = (
     "assessments.json", "alert_reads.json", "injury_history.json", "player_accounts.json",

@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 
 import httpx
 
-from database import PROJECT_ROOT
+from .database import PROJECT_ROOT
 
 ALERTS_FILE = os.path.join(PROJECT_ROOT, "secrets", "alerts.env")
 TWILIO_API = "https://api.twilio.com/2010-04-01/Accounts/{sid}/{what}.json"

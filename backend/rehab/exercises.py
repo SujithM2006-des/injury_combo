@@ -23,7 +23,7 @@ Lying-down exercises (heel slides, straight leg raise, bridges) are not included
 pose models are much less reliable on lying bodies.
 """
 
-from pose_angle_test import is_visible, joint_angle
+from .pose_angle_test import is_visible, joint_angle
 
 # COCO keypoint indices
 L_SHOULDER, R_SHOULDER = 5, 6
@@ -247,7 +247,7 @@ def unregister_custom(key):
 
 def load_custom_exercises(db):
     """Register every therapist-added exercise from the database (API startup, session runner)."""
-    from models import CustomExercise
+    from .models import CustomExercise
 
     for row in db.query(CustomExercise).all():
         if row.based_on in BUILT_IN:

@@ -8,7 +8,7 @@ Run from D:\\PROJECT\\KSR (venv active):
 
 import pytest
 
-import alerts
+from rehab import alerts
 from test_phase4_patient_flow import client, login  # noqa: F401 (client is a fixture)
 
 FAKE = {"sid": "ACtest", "token": "tok", "from": "+15550100", "to": "+919000000000"}

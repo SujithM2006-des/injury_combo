@@ -13,7 +13,7 @@ import os
 import shutil
 import sys
 
-from database import DATA_DIR, DATABASE_URL, Base, engine
+from .database import DATA_DIR, DATABASE_URL, Base, engine
 
 
 def main():
@@ -23,7 +23,7 @@ def main():
         print("Run again with --yes to confirm:  python src\\reset_db.py --yes")
         return
 
-    import models  # noqa: F401  (registers every table)
+    from . import models  # noqa: F401  (registers every table)
 
     Base.metadata.drop_all(bind=engine)
     print("All ReHabRep tables dropped.")
@@ -33,7 +33,7 @@ def main():
         shutil.rmtree(cred_dir)
         print("Old credential documents removed.")
 
-    import seed
+    from . import seed
 
     seed.main()
 

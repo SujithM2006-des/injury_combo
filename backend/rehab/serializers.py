@@ -9,11 +9,11 @@ from typing import List
 
 from sqlalchemy.orm import Session as DbSession
 
-from clock import iso_local, iso_utc, local_now
-from consent import CONSENT_VERSION
-from crud import current_prescription, get_active_plans, get_sessions, latest_invitation, list_prescriptions
-from exercises import EXERCISES, resolve_exercise
-from models import Patient, Prescription, Session
+from .clock import iso_local, iso_utc, local_now
+from .consent import CONSENT_VERSION
+from .crud import current_prescription, get_active_plans, get_sessions, latest_invitation, list_prescriptions
+from .exercises import EXERCISES, resolve_exercise
+from .models import Patient, Prescription, Session
 
 HIGH_PAIN = 7
 RECENT_SESSIONS = 5  # measured sessions used for the adherence badge

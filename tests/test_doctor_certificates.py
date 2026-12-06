@@ -8,8 +8,8 @@ Run from D:\\PROJECT\\KSR (venv active):
 
 from test_phase4_patient_flow import client, login  # noqa: F401 (client is a fixture)
 
-from crud import create_therapist
-from database import SessionLocal
+from rehab.crud import create_therapist
+from rehab.database import SessionLocal
 
 PDF = b"%PDF-1.4 demo certificate"
 FORM = {

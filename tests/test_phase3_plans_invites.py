@@ -8,8 +8,8 @@ Run from D:\\PROJECT\\KSR (venv active):
 import pytest
 from fastapi.testclient import TestClient
 
-import seed
-from api import app
+from rehab import seed
+from rehab.api import app
 
 
 @pytest.fixture(scope="module")

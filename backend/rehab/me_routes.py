@@ -24,10 +24,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session as DbSession
 
-import alerts
-from clock import iso_utc
-from consent import CONSENT_SECTIONS, CONSENT_VERSION, EMERGENCY_NUMBER, RED_FLAGS
-from crud import (
+from . import alerts
+from .clock import iso_utc
+from .consent import CONSENT_SECTIONS, CONSENT_VERSION, EMERGENCY_NUMBER, RED_FLAGS
+from .crud import (
     consent_history,
     find_by_request_id,
     get_active_plans,
@@ -37,11 +37,11 @@ from crud import (
     save_guided_session,
     save_skip,
 )
-from database import get_db
-from models import User
-from security import require_patient, user_out
-from serializers import consent_out, session_out
-from today import ADHERENCE_RULE, STREAK_RULE, build_today
+from .database import get_db
+from .models import User
+from .security import require_patient, user_out
+from .serializers import consent_out, session_out
+from .today import ADHERENCE_RULE, STREAK_RULE, build_today
 
 router = APIRouter()
 

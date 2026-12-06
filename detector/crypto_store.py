@@ -11,11 +11,11 @@ crypto_store.py - encryption for everything AthleteGuard stores.
   - API responses: session_key() gives the per-login key the frontend decrypts with
     (see secure_transport.py).
 
-The master key is ATHLETEGUARD_DATA_KEY in .env (project root, src/.env or backend/.env).
+The master key is ATHLETEGUARD_DATA_KEY in .env (project root, detector/.env or backend/.env).
 Create one with:   python crypto_store.py --new-key
 Lose the key = lose the data. Keep a copy somewhere safe.
 
-The same file is in backend/ and src/ (like database.py and models.py) - keep them identical.
+The same file is in backend/ and detector/ (like database.py and models.py) - keep them identical.
 """
 
 import base64
@@ -37,7 +37,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(_HERE)
 ENV_FILES = [
     os.path.join(PROJECT_ROOT, ".env"),
-    os.path.join(PROJECT_ROOT, "src", ".env"),
+    os.path.join(PROJECT_ROOT, "detector", ".env"),
     os.path.join(PROJECT_ROOT, "backend", ".env"),
 ]
 
@@ -72,7 +72,7 @@ def _load_keys():
     if not raw:
         raise RuntimeError(
             KEY_NAME + " is not set. Create it once with:  python crypto_store.py --new-key  "
-            "(then keep a copy of src/.env somewhere safe - without the key the data cannot be read)"
+            "(then keep a copy of .env somewhere safe - without the key the data cannot be read)"
         )
     try:
         master = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
@@ -243,7 +243,7 @@ def save_json(path, data):
 
 # ============================================
 # COMMAND LINE
-#   python crypto_store.py --new-key        create the key in src/.env (only if none exists)
+#   python crypto_store.py --new-key        create the key in .env (project root) (only if none exists)
 #   python crypto_store.py --show <file>    print a decrypted JSON file from output/
 # ============================================
 
@@ -251,7 +251,7 @@ if __name__ == "__main__":
     if "--new-key" in sys.argv:
         if _read_env_key():
             sys.exit(KEY_NAME + " already exists - nothing changed (a new key would make the data unreadable).")
-        target = os.path.join(PROJECT_ROOT, "src", ".env")
+        target = os.path.join(PROJECT_ROOT, ".env")
         key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii").rstrip("=")
         with open(target, "a", encoding="utf-8") as f:
             f.write("\n" + KEY_NAME + "=" + key + "\n")

@@ -7,7 +7,7 @@ Run from D:\\PROJECT\\KSR (venv active):
 
 import os
 
-import api
+from rehab import api
 from test_phase4_patient_flow import client, new_patient_with_plan  # noqa: F401 (client is a fixture)
 
 

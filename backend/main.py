@@ -23,7 +23,7 @@ from crypto_store import load_json as _crypto_load_json, save_json as _crypto_sa
 from secure_transport import SecureTransport
 
 
-app = FastAPI()
+app = FastAPI(title="AthleteGuard API", description="Match injury detection + RehabRep rehab (mounted at /rehab)")
 
 # encrypts every logged-in JSON response for the dashboard (added first, so CORS stays outermost)
 app.add_middleware(SecureTransport)
@@ -31,16 +31,29 @@ app.add_middleware(SecureTransport)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    # a phone on the same private network (home Wi-Fi / the laptop's hotspot) for rehab exercises
+    allow_origin_regex=r"http://(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+):5173",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CLIPS_DIR = os.path.join(PROJECT_ROOT, "output", "clips")
+# clips, JSON stores, logs; the detector writes here too. Tests point ATHLETEGUARD_OUTPUT_DIR at a temp folder.
+OUTPUT_DIR = os.environ.get("ATHLETEGUARD_OUTPUT_DIR") or os.path.join(PROJECT_ROOT, "output")
+CLIPS_DIR = os.path.join(OUTPUT_DIR, "clips")
 os.makedirs(CLIPS_DIR, exist_ok=True)
 
 app.mount("/clips", StaticFiles(directory=CLIPS_DIR), name="clips")
+
+# ============================================
+# REHAB (RehabRep, backend/rehab/): its own routes under /rehab, the same login, the same
+# database and - because it sits inside this app - the same encrypted transport.
+# ============================================
+from rehab import accounts as rehab_accounts  # noqa: E402
+from rehab.api import app as rehab_app, on_startup as rehab_startup  # noqa: E402
+
+app.mount("/rehab", rehab_app)
 
 
 # ============================================
@@ -427,6 +440,7 @@ def _cleanup_duplicates_on_startup():
 def on_startup():
     bootstrap_data()
     _cleanup_duplicates_on_startup()
+    rehab_startup()     # a mounted app's own startup does not run by itself
 
 
 # ============================================
@@ -495,7 +509,7 @@ class MatchCreateRequest(BaseModel):
 # AUTH DEPENDENCY
 # ============================================
 
-def get_current_user(authorization: Optional[str] = Header(None), db: Session = Depends(get_db)):
+def get_current_user(request: Request, authorization: Optional[str] = Header(None), db: Session = Depends(get_db)):
 
     # no / wrong header -> 401 (not 422), so the dashboard sends the user to the login page
     if not authorization or not authorization.startswith("Bearer "):
@@ -514,18 +528,24 @@ def get_current_user(authorization: Optional[str] = Header(None), db: Session = 
     if user is None:
         raise HTTPException(status_code=401, detail="User not found")
 
+    # suspended in RehabRep -> no access anywhere; a clinician who registered themselves sees
+    # only their own account pages (/auth/...) until an admin verifies them
+    problem = rehab_accounts.match_access_problem(db, user)
+    if problem and not (request.url.path.startswith("/auth/") and "suspended" not in problem.lower()):
+        raise HTTPException(status_code=403, detail=problem)
+
     return user
 
 
 # ============================================
-# GEMINI INJURY CHECK RESULTS (src/gemini_injury.py)
+# GEMINI INJURY CHECK RESULTS (detector/gemini_injury.py)
 # Possible injuries + rest time per event, kept in output/ai_injury.json
 # (no database change). Read again only when the file changes.
 # ============================================
 
 import json as _json
 
-AI_INJURY_FILE = os.path.join(PROJECT_ROOT, "output", "ai_injury.json")
+AI_INJURY_FILE = os.path.join(OUTPUT_DIR, "ai_injury.json")
 _ai_injury_cache = {"mtime": None, "data": {}}
 
 
@@ -549,9 +569,9 @@ def _ai_injury_for(event_id):
     return _ai_injury_all().get(str(event_id))
 
 
-# Medical recommendation per event (src/gemini_treatment.py, KEY 3): tests, treatment,
+# Medical recommendation per event (detector/gemini_treatment.py, KEY 3): tests, treatment,
 # specialist, red flags, return to play. Kept in output/ai_treatment.json (no database change).
-AI_TREATMENT_FILE = os.path.join(PROJECT_ROOT, "output", "ai_treatment.json")
+AI_TREATMENT_FILE = os.path.join(OUTPUT_DIR, "ai_treatment.json")
 _ai_treatment_cache = {"mtime": None, "data": {}}
 
 
@@ -645,7 +665,7 @@ def login(request: LoginRequest, db: Session = Depends(get_db)):
 # The token is checked against Google's public keys (signature, expiry, issuer and that it
 # was made for OUR Firebase project), the Gmail must be verified, and it must belong to a
 # login the admin registered - that login's role is used. No password is stored or seen.
-# FIREBASE_PROJECT_ID comes from .env (project root, src/.env or backend/.env).
+# FIREBASE_PROJECT_ID comes from .env (project root, detector/.env or backend/.env).
 # ============================================
 
 class FirebaseLoginRequest(BaseModel):
@@ -655,7 +675,7 @@ class FirebaseLoginRequest(BaseModel):
 def _env_value(name):
     if os.environ.get(name):
         return os.environ[name].strip()
-    for path in (os.path.join(PROJECT_ROOT, ".env"), os.path.join(PROJECT_ROOT, "src", ".env"), os.path.join(PROJECT_ROOT, "backend", ".env")):
+    for path in (os.path.join(PROJECT_ROOT, ".env"), os.path.join(PROJECT_ROOT, "detector", ".env"), os.path.join(PROJECT_ROOT, "backend", ".env")):
         try:
             with open(path, "r", encoding="utf-8") as f:
                 for line in f:
@@ -716,6 +736,9 @@ def firebase_login(request: FirebaseLoginRequest, db: Session = Depends(get_db))
 
 
 def _issue_login(user):
+    problem = rehab_accounts.login_problem(object_session(user), user)
+    if problem:
+        raise HTTPException(status_code=403, detail=problem)
     # sid -> this login's response key (secure_transport.py); the browser decrypts with session_key
     sid = secrets.token_urlsafe(18)
 
@@ -937,7 +960,7 @@ def ai_update_event(event_id: int, request: EventAIUpdateRequest, db: Session = 
 
 
 # ============================================
-# EVENTS — GEMINI SECOND OPINION (sent by src/gemini_verifier.py and src/verify_clips.py)
+# EVENTS — GEMINI SECOND OPINION (sent by detector/gemini_verifier.py and detector/verify_clips.py)
 # - confident false alarm  -> event and its clip are deleted
 #   (?keep_false_alarm=true only stores the verdict, the dashboard then shows it)
 # - confident jersey read  -> replaces our player if Gemini is surer
@@ -1037,9 +1060,9 @@ def gemini_result(
 
 
 # ============================================
-# EVENTS — GEMINI INJURY CHECK (sent by src/gemini_injury.py)
+# EVENTS — GEMINI INJURY CHECK (sent by detector/gemini_injury.py)
 # Stores the possible injuries (names, risk, safety measure and rest time come from
-# src/injury_catalog.py) in output/ai_injury.json. Removing a fall that was not an
+# detector/injury_catalog.py) in output/ai_injury.json. Removing a fall that was not an
 # injury goes through PATCH /events/{id}/gemini like the other false alarms.
 # ============================================
 
@@ -1117,7 +1140,7 @@ def ai_injury_result(event_id: int, request: AiInjuryRequest, db: Session = Depe
 
 
 # ============================================
-# EVENTS — MEDICAL RECOMMENDATION (sent by src/gemini_treatment.py, KEY 3)
+# EVENTS — MEDICAL RECOMMENDATION (sent by detector/gemini_treatment.py, KEY 3)
 # Detailed review of the clip: mechanism, likely injuries, on-field safety measures,
 # recommended tests (CT / MRI / X-ray ...), treatment, specialist, red flags and return
 # to play. Stored in output/ai_treatment.json. Never deletes anything.
@@ -1610,7 +1633,7 @@ OWNER_CAN_REMOVE = ("coach", "player")
 
 # Player logins: which roster player each "player" account belongs to.
 # Kept in output/player_accounts.json ({"<user id>": <player id>}), so the database is not changed.
-PLAYER_ACCOUNTS_FILE = os.path.join(PROJECT_ROOT, "output", "player_accounts.json")
+PLAYER_ACCOUNTS_FILE = os.path.join(OUTPUT_DIR, "player_accounts.json")
 
 
 def _player_accounts():
@@ -1891,6 +1914,13 @@ def delete_user(user_id: int, current_user: User = Depends(get_current_user), db
 
     username = user.username
 
+    # its RehabRep profile keeps the rehab history but can never sign in again
+    profile = rehab_accounts.profile_for(db, user, create=False)
+    if profile is not None:
+        profile.account_id = None
+        profile.status = "SUSPENDED"
+        profile.status_reason = "Login deleted by " + current_user.username
+
     db.delete(user)
     db.commit()
 
@@ -1906,11 +1936,11 @@ def delete_user(user_id: int, current_user: User = Depends(get_current_user), db
 
 # ============================================
 # SYSTEM STATUS (System page in the dashboard)
-# The detector (src/system_status.py) reports what it is using when it starts,
+# The detector (detector/system_status.py) reports what it is using when it starts,
 # sends a heartbeat every few seconds while it runs, and reports again when it
 # finishes. The report is kept in output/detector_status.json (no database change).
 # GET /admin/system combines that report with live checks of the backend,
-# the database and the medical knowledge base (src/injury_notes.py).
+# the database and the medical knowledge base (detector/injury_notes.py).
 # ============================================
 
 import json
@@ -1918,8 +1948,8 @@ import platform
 import importlib.util
 from datetime import datetime, timezone
 
-DETECTOR_STATUS_FILE = os.path.join(PROJECT_ROOT, "output", "detector_status.json")
-INJURY_NOTES_FILE = os.path.join(PROJECT_ROOT, "src", "injury_notes.py")
+DETECTOR_STATUS_FILE = os.path.join(OUTPUT_DIR, "detector_status.json")
+INJURY_NOTES_FILE = os.path.join(PROJECT_ROOT, "detector", "injury_notes.py")
 HEARTBEAT_STALE_SECONDS = 30      # no heartbeat for this long while "running" = stopped unexpectedly
 
 
@@ -1968,7 +1998,7 @@ def report_detector_status(request: DetectorStatusRequest):
 def _medical_knowledge_base():
 
     if not os.path.isfile(INJURY_NOTES_FILE):
-        return {"ok": False, "detail": "src/injury_notes.py not found"}
+        return {"ok": False, "detail": "detector/injury_notes.py not found"}
 
     try:
         spec = importlib.util.spec_from_file_location("injury_notes_status_check", INJURY_NOTES_FILE)
@@ -2101,8 +2131,8 @@ import re
 import unicodedata
 from fastapi.responses import FileResponse
 
-ASSESSMENTS_FILE = os.path.join(PROJECT_ROOT, "output", "assessments.json")
-ALERT_READS_FILE = os.path.join(PROJECT_ROOT, "output", "alert_reads.json")
+ASSESSMENTS_FILE = os.path.join(OUTPUT_DIR, "assessments.json")
+ALERT_READS_FILE = os.path.join(OUTPUT_DIR, "alert_reads.json")
 KNOWN_PLAYERS_DIR = os.path.join(PROJECT_ROOT, "known_players")
 AUTO_FACES_DIR = os.path.join(PROJECT_ROOT, "known_players_auto")
 
@@ -2319,7 +2349,7 @@ def mark_alerts_read(request: AlertReadRequest, current_user: User = Depends(get
 # ---------- detector progress for match pages (every role) ----------
 
 # An Unidentified fall keeps looking for its player for this long (in video time).
-# Same value as IDENTIFY_WINDOW_SECONDS in src/multi_player_injury.py.
+# Same value as IDENTIFY_WINDOW_SECONDS in detector/multi_player_injury.py.
 IDENTIFY_WINDOW_SEC = 120
 
 
@@ -2401,7 +2431,7 @@ def detector_progress(current_user: User = Depends(get_current_user), db: Sessio
 
 # ---------- run the detector from the website (admin) ----------
 # Videos live in <project>/videos. The admin uploads one (or picks one already there) and starts
-# the analysis; the backend launches src/multi_player_injury.py (no window, live view on the website).
+# the analysis; the backend launches detector/multi_player_injury.py (no window, live view on the website).
 # Pause / resume / stop go through output/detector_control.json (encrypted), which the detector
 # checks twice a second - this also works for a run started from a terminal.
 # "Force stop" kills the process (clips still being written can be lost).
@@ -2410,9 +2440,9 @@ import subprocess
 
 VIDEOS_DIR = os.path.join(PROJECT_ROOT, "videos")
 VIDEO_EXTENSIONS = (".mp4", ".avi", ".mov", ".mkv", ".webm", ".m4v")
-DETECTOR_SCRIPT = os.path.join(PROJECT_ROOT, "src", "multi_player_injury.py")
-DETECTOR_CONTROL_FILE = os.path.join(PROJECT_ROOT, "output", "detector_control.json")
-DETECTOR_LOG_FILE = os.path.join(PROJECT_ROOT, "output", "detector_run.log")
+DETECTOR_SCRIPT = os.path.join(PROJECT_ROOT, "detector", "multi_player_injury.py")
+DETECTOR_CONTROL_FILE = os.path.join(OUTPUT_DIR, "detector_control.json")
+DETECTOR_LOG_FILE = os.path.join(OUTPUT_DIR, "detector_run.log")
 LAUNCH_GRACE_SECONDS = 240         # model + face gallery loading before the first heartbeat
 MAX_VIDEO_BYTES = 8 * 1024 ** 3
 
@@ -2629,7 +2659,7 @@ def clip_thumbnail(name: str):
     return FileResponse(thumb, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
 
-# ---------- live detection view (src/live_view.py) ----------
+# ---------- live detection view (detector/live_view.py) ----------
 # The detector posts its annotated frame (JPEG) a few times a second; only the newest one is
 # kept, in memory (never on disk). Every logged-in user reads it through the encrypted channel:
 # GET /live/frame?after=<seq> waits up to LIVE_WAIT_SEC for a newer frame than <seq>.
@@ -2690,7 +2720,7 @@ def _plain(s):
 
 
 def _folder_matches(folder_name, player_name):
-    """Same naming rules as src/player_identifier.py: "Name", "17 - Name", "17_Name"."""
+    """Same naming rules as detector/player_identifier.py: "Name", "17 - Name", "17_Name"."""
     candidates = [folder_name]
     stripped = folder_name.lstrip("0123456789").lstrip(" _-.")
     if stripped != folder_name:
@@ -2836,7 +2866,7 @@ def delete_player_photo(player_id: int, filename: str, current_user: User = Depe
 # Past injuries typed in by a coach (own team) or admin.
 # Medical staff and admin see every player; a coach sees their own team.
 
-INJURY_HISTORY_FILE = os.path.join(PROJECT_ROOT, "output", "injury_history.json")
+INJURY_HISTORY_FILE = os.path.join(OUTPUT_DIR, "injury_history.json")
 
 HISTORY_SEVERITIES = ("Minor", "Moderate", "Severe")
 HISTORY_STATUSES = ("Recovered", "Recovering", "Ongoing")
@@ -3208,7 +3238,7 @@ def band_summary(player_id: int, key: str = Query(""), db: Session = Depends(get
 
 # ============================================
 # ADMIN SETTINGS (Settings page for the admin)
-#   detection  -> output/detection_settings.json (read by src/multi_player_injury.py at start)
+#   detection  -> output/detection_settings.json (read by detector/multi_player_injury.py at start)
 #   wristband  -> output/app_settings.json (band key + how long the band keeps its colour)
 #   data       -> clip storage clean-up and a full JSON backup
 # Only the admin can read or change these.
@@ -3216,8 +3246,8 @@ def band_summary(player_id: int, key: str = Query(""), db: Session = Depends(get
 from fastapi.responses import JSONResponse as _AdmJSON
 from datetime import datetime as _adm_dt, timezone as _adm_tz
 
-DETECTION_SETTINGS_FILE = os.path.join(PROJECT_ROOT, "output", "detection_settings.json")
-APP_SETTINGS_FILE = os.path.join(PROJECT_ROOT, "output", "app_settings.json")
+DETECTION_SETTINGS_FILE = os.path.join(OUTPUT_DIR, "detection_settings.json")
+APP_SETTINGS_FILE = os.path.join(OUTPUT_DIR, "app_settings.json")
 
 # name -> (default, min, max, kind)
 DETECTION_FIELDS = {
@@ -3419,7 +3449,7 @@ def admin_backup(current_user: User = Depends(get_current_user), db: Session = D
     def plain(obj, fields):
         return {f: getattr(obj, f, None) for f in fields}
     stores = {}
-    out_dir = os.path.join(PROJECT_ROOT, "output")
+    out_dir = OUTPUT_DIR
     if os.path.isdir(out_dir):
         for name in sorted(os.listdir(out_dir)):
             if name.endswith(".json") and name not in ("detector_status.json",):

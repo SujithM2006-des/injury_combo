@@ -30,23 +30,23 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session as DbSession
 
-from clock import iso_utc
-from crud import (
+from .clock import iso_utc
+from .accounts import email_in_use
+from .crud import (
     accept_invitation,
     change_prescription_status,
     create_invitation,
     create_patient,
     find_invitation,
-    get_user_by_email,
     list_prescriptions,
     log_action,
     save_prescription,
 )
-from database import get_db
-from exercises import resolve_exercise
-from models import Patient, Prescription, User
-from security import make_token, require_therapist, user_out
-from serializers import patient_summary, prescription_out
+from .database import get_db
+from .exercises import resolve_exercise
+from .models import Patient, Prescription, User
+from .security import login_out, require_therapist, user_out
+from .serializers import patient_summary, prescription_out
 
 router = APIRouter()
 
@@ -200,7 +200,7 @@ def add_patient(body: PatientIn, therapist: User = Depends(require_therapist), d
     email = body.email.strip().lower()
     if "@" not in email:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Please enter a valid email")
-    if get_user_by_email(db, email):
+    if email_in_use(db, email):  # a RehabRep account or an AthleteGuard login
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
     patient = create_patient(
         db,
@@ -276,7 +276,7 @@ def accept(token: str, body: AcceptIn, db: DbSession = Depends(get_db)):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Password must be at least {MIN_PASSWORD} characters")
     user = accept_invitation(db, inv, body.password)
     log_action(db, user.id, "INVITE_ACCEPTED", "USER", user.id, None)
-    return {"token": make_token(user), "user": user_out(user, db)}
+    return login_out(db, user)
 
 
 # ---------------------------------------------------------------------------

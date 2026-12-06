@@ -21,19 +21,19 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session as DbSession
 
-from crud import (
+from .accounts import email_in_use
+from .crud import (
     DOCUMENT_LABELS,
     create_therapist,
-    get_user_by_email,
     log_action,
     missing_documents,
     registration_kind,
     required_documents,
     save_credential_document,
 )
-from database import get_db
-from models import User
-from security import require_therapist_any, therapist_status_out
+from .database import get_db
+from .models import User
+from .security import require_therapist_any, therapist_status_out
 
 router = APIRouter()
 
@@ -141,7 +141,7 @@ async def register_therapist(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Registration number is required")
     if not issuing_body:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Issuing body is required")
-    if get_user_by_email(db, email):
+    if email_in_use(db, email):  # a RehabRep account or an AthleteGuard login
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
 
     files = uploads_by_kind(profession, neet_certificate, medical_certificate, physio_certificate, document)

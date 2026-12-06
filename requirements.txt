@@ -1,4 +1,9 @@
-# ---------- Backend ----------
+# AthleteGuard: one install for the API (match + rehab), the match detector and the rehab exercise window.
+#   pip install -r requirements.txt
+# For the GPU: install the CUDA build of torch FIRST from pytorch.org, otherwise
+# ultralytics pulls in the CPU-only build.
+
+# ---------- API (backend/) ----------
 fastapi
 uvicorn[standard]
 sqlalchemy
@@ -7,23 +12,32 @@ pydantic
 python-jose[cryptography]
 passlib[bcrypt]
 bcrypt==4.0.1
-cryptography          # AES-256-GCM encryption of the stored data (crypto_store.py)
+cryptography          # AES-256-GCM / Fernet encryption of all stored data
+python-multipart      # clinician certificate uploads (RehabRep)
+google-auth           # Sign in with Google (Firebase token check)
+python-dotenv
 
-# ---------- Detection ----------
-# For GPU: install the CUDA build of torch FIRST from pytorch.org,
-# otherwise ultralytics pulls in the CPU-only build.
+# ---------- Pose models (match detector + rehab rep counting) ----------
 ultralytics
 opencv-python
 numpy
 requests
 
-# ---------- Player identification (jersey + face) ----------
+# ---------- Match detector: player identification (jersey + face) ----------
 easyocr
 deepface
 tf-keras
 
-# ---------- Gemini second opinion ----------
+# ---------- Match detector: Gemini second opinion ----------
 google-genai
 
-# ---------- WhatsApp alerts ----------
+# ---------- Match detector: WhatsApp alerts ----------
 selenium
+
+# ---------- Rehab exercise window ----------
+pyttsx3               # spoken rep counts
+yt-dlp                # downloads the exercise test videos (backend/rehab/validate.py)
+
+# ---------- Tests ----------
+pytest
+httpx

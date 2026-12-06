@@ -4,13 +4,13 @@ ReHabRep - Database helper functions (used by session_runner, seed and the API).
 All data columns are encrypted automatically by the Encrypted* column types
 (crypto.py). The database can only see ciphertext, so:
   - users are found by email through the email_hash blind index
+  - passwords live on the AthleteGuard login linked to each account (accounts.py)
   - filtering by plan status and sorting by date are done in Python, after
     the rows have been decrypted (fine for clinic-sized data)
 Rows are only ever selected by their plain ids (patient_id, plan_id ...).
 """
 
 import hashlib
-import hmac
 import os
 import secrets
 import uuid
@@ -18,10 +18,10 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session as DbSession
 
-from clock import local_now
-from crypto import blind_index, decrypt_bytes, encrypt_bytes
-from database import DATA_DIR
-from models import (
+from .clock import local_now
+from .crypto import blind_index, decrypt_bytes, encrypt_bytes
+from .database import DATA_DIR
+from .models import (
     AuditLog,
     ConsentRecord,
     CredentialDocument,
@@ -36,31 +36,8 @@ from models import (
 )
 
 CREDENTIAL_DIR = os.path.join(DATA_DIR, "credentials")  # encrypted credential files (never public)
-NO_PASSWORD = "!"  # stored as password_hash until an invited patient sets their own password
+NO_PASSWORD = "!"  # rehab_users.password_hash: the password lives on the AthleteGuard login (accounts.py)
 INVITE_DAYS = 7
-
-# ---------------------------------------------------------------------------
-# Passwords (PBKDF2 from the standard library - no extra packages needed)
-# ---------------------------------------------------------------------------
-_ITERATIONS = 120_000
-
-
-def hash_password(password):
-    salt = os.urandom(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, _ITERATIONS)
-    return f"{salt.hex()}${digest.hex()}"
-
-
-def verify_password(password, stored):
-    if not stored or stored == NO_PASSWORD:
-        return False
-    try:
-        salt_hex, digest_hex = stored.split("$")
-    except ValueError:
-        return False
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), _ITERATIONS)
-    return hmac.compare_digest(digest.hex(), digest_hex)
-
 
 # ---------------------------------------------------------------------------
 # Users / patients / plans
@@ -69,18 +46,30 @@ def get_user_by_email(db: DbSession, email):
     return db.query(User).filter(User.email_hash == blind_index(email)).first()
 
 
-def create_user(db: DbSession, name, email, password, role, status="ACTIVE"):
-    """password=None creates an account that cannot log in until a password is set (invited patient)."""
+def create_user(db: DbSession, name, email, password, role, status="ACTIVE", account=None):
+    """
+    RehabRep account + its AthleteGuard login (accounts.py). password=None makes a login nobody can
+    use until the password is set through an invitation (invited patient). account = an existing
+    login to link instead of making a new one.
+    """
+    from .accounts import check_password, create_login_for
+
+    if password:
+        check_password(password)
     clean_email = email.lower().strip()
     user = User(
         name=name,
         email=clean_email,
         email_hash=blind_index(clean_email),
-        password_hash=hash_password(password) if password else NO_PASSWORD,
+        password_hash=NO_PASSWORD,
         role=role,
         status=status,
+        account_id=account.id if account is not None else None,
     )
     db.add(user)
+    db.flush()
+    if account is None:
+        create_login_for(db, user, password)
     db.commit()
     db.refresh(user)
     return user
@@ -229,15 +218,23 @@ def list_audit(db: DbSession, limit=200):
 
 
 def create_patient(
-    db: DbSession, name, email, password, therapist_id, surgery_type=None, notes=None, status="ACTIVE"
+    db: DbSession, name, email, password, therapist_id, surgery_type=None, notes=None, status="ACTIVE",
+    player_id=None, injury_event_id=None, user=None,
 ):
-    """password=None + status INVITED/DRAFT: the patient sets their own password through an invitation."""
-    user = create_user(db, name, email, password, "PATIENT", status=status)
+    """
+    password=None + status INVITED/DRAFT: the patient sets their own password through an invitation.
+    user = an existing PATIENT profile (an athlete who already has a login) instead of a new account.
+    player_id / injury_event_id link the rehab to the roster player and the injury that started it.
+    """
+    if user is None:
+        user = create_user(db, name, email, password, "PATIENT", status=status)
     patient = Patient(
         user_id=user.id,
         therapist_id=therapist_id,
         surgery_type=surgery_type,
         notes=notes,
+        player_id=player_id,
+        injury_event_id=injury_event_id,
     )
     db.add(patient)
     db.commit()
@@ -289,8 +286,11 @@ def find_invitation(db: DbSession, token: str):
 
 
 def accept_invitation(db: DbSession, inv: Invitation, password: str) -> User:
+    from .accounts import check_password, set_password
+
+    check_password(password)
     user = inv.user
-    user.password_hash = hash_password(password)
+    set_password(db, user, password)
     user.status = "ACTIVE"
     inv.used_at = datetime.utcnow()
     db.commit()

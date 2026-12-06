@@ -29,8 +29,8 @@ from urllib.parse import parse_qs, urlparse
 import cv2
 from ultralytics import YOLO
 
-from exercises import ALIASES, EXERCISES, get_exercise, load_custom_exercises, measure, resolve_exercise
-from pose_angle_test import (
+from .exercises import ALIASES, EXERCISES, get_exercise, load_custom_exercises, measure, resolve_exercise
+from .pose_angle_test import (
     MODEL_PATH,
     PROCESS_MAX_SIDE,
     draw_active_leg,
@@ -41,8 +41,8 @@ from pose_angle_test import (
     open_source,
     resize_to_max_side,
 )
-from rep_counter import GOOD, OVER, UNDER, RepCounter
-from voice import VoiceCoach
+from .rep_counter import GOOD, OVER, UNDER, RepCounter
+from .voice import VoiceCoach
 
 WINDOW_NAME = "ReHabRep - Session"
 FONT = cv2.FONT_HERSHEY_SIMPLEX
@@ -172,8 +172,8 @@ class LiveStream:
 
 def load_plan_from_db(args):
     """Fill args (exercise, range, sets, reps, patient) from the DB plan. Returns the plan."""
-    from crud import get_plan
-    from database import SessionLocal, init_db
+    from .crud import get_plan
+    from .database import SessionLocal, init_db
 
     init_db()
     db = SessionLocal()
@@ -208,8 +208,8 @@ def ask_pain_score():
 
 
 def save_to_db(plan_id, counter, prescribed, source, pain_score):
-    from crud import get_plan, save_session
-    from database import SessionLocal
+    from .crud import get_plan, save_session
+    from .database import SessionLocal
 
     db = SessionLocal()
     try:

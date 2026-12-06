@@ -1,10 +1,8 @@
 """
 ReHabRep - Backend API (FastAPI).
 
-Run from D:\\PROJECT\\KSR (venv active):
-    uvicorn api:app --reload --app-dir src
-
-Interactive docs: http://127.0.0.1:8000/docs
+Part of AthleteGuard: backend/main.py mounts this app at /rehab, so every path below starts with
+/rehab on the running server (e.g. GET /rehab/me). Interactive docs: http://127.0.0.1:8000/rehab/docs
 
 GENERAL
   POST  /auth/login                      -> token (suspended accounts are refused)
@@ -40,24 +38,25 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import Depends, FastAPI, HTTPException, status
-from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session as DbSession
 
-import admin_routes
-import exercise_routes
-import me_routes
-import patient_routes
-import therapist_routes
-from crud import get_active_plans, migrate_legacy_documents, get_sessions, get_user_by_email, latest_consent, verify_password
-from database import PROJECT_ROOT, SessionLocal, get_db, init_db
-from exercises import exercise_list, load_custom_exercises
-from models import Patient, Session, User
-from patient_routes import therapist_patient
-from security import current_user, make_token, require_patient, require_therapist, user_out
-from serializers import exercise_info, patient_summary, plan_out, session_out
+from . import admin_routes
+from . import bridge_routes
+from . import exercise_routes
+from . import me_routes
+from . import patient_routes
+from . import therapist_routes
+from .accounts import find_account, login_problem
+from .crud import get_active_plans, migrate_legacy_documents, get_sessions, latest_consent
+from .database import PROJECT_ROOT, SessionLocal, get_db, init_db
+from .exercises import exercise_list, load_custom_exercises
+from .models import Patient, Session, User
+from .patient_routes import therapist_patient
+from .security import current_user, login_out, require_patient, require_therapist, user_out
+from .serializers import exercise_info, patient_summary, plan_out, session_out
 
-SRC_DIR = os.path.dirname(os.path.abspath(__file__))
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Default input for a tracked session. "video" plays the recorded test video for the exercise
 # (for testing/demo); "camera" uses the live webcam. Switch with REHABREP_INPUT=camera.
 # In video mode the patient can still pick the live webcam per session (StartIn.use_camera).
@@ -78,27 +77,15 @@ TEST_VIDEOS = {  # exercise key -> recorded test video in videos/
     "shoulder_abduction": "shoulder_abd_1.mp4",
     "elbow_flexion": "elbow_flex_1.mp4",
 }
-FRONTEND_ORIGINS = os.getenv(
-    "REHABREP_FRONTEND_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
-).split(",")
-# The frontend opened from a phone on the same private network (home Wi-Fi or the laptop's hotspot,
-# e.g. http://192.168.137.1:5173). Private address ranges only - never public internet addresses.
-LAN_ORIGIN_REGEX = r"http://(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+):5173"
-
-app = FastAPI(title="ReHabRep API", version="1.1")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[o.strip() for o in FRONTEND_ORIGINS if o.strip()],
-    allow_origin_regex=LAN_ORIGIN_REGEX,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Mounted by the AthleteGuard API at /rehab (backend/main.py), which adds CORS and the encrypted
+# transport for both halves - so no CORS middleware here.
+app = FastAPI(title="RehabRep API (AthleteGuard /rehab)", version="2.0")
 app.include_router(therapist_routes.router)
 app.include_router(admin_routes.router)
 app.include_router(patient_routes.router)
 app.include_router(me_routes.router)
 app.include_router(exercise_routes.router)
+app.include_router(bridge_routes.router)
 
 
 @app.on_event("startup")
@@ -145,16 +132,24 @@ def health():
 
 @app.post("/auth/login")
 def login(body: LoginIn, db: DbSession = Depends(get_db)):
-    user = get_user_by_email(db, body.email)
-    if user is None or not verify_password(body.password, user.password_hash):
+    """Same login as the main POST /auth/login (email or username + password), answered RehabRep-style."""
+    from passlib.context import CryptContext
+
+    from .accounts import profile_for
+
+    account = find_account(db, body.email)
+    if account is None or not CryptContext(schemes=["bcrypt"]).verify(body.password, account.password_hash):
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
             "Wrong email or password. New patients: open the invitation link from your therapist first.",
         )
-    if user.status == "SUSPENDED":
-        reason = f" Reason: {user.status_reason}" if user.status_reason else ""
-        raise HTTPException(status.HTTP_403_FORBIDDEN, f"This account is suspended.{reason}")
-    return {"token": make_token(user), "user": user_out(user, db)}
+    problem = login_problem(db, account)
+    if problem:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, problem)
+    user = profile_for(db, account)
+    if user is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Rehab is for medical staff, players and administrators.")
+    return login_out(db, user)
 
 
 @app.get("/me")
@@ -293,7 +288,7 @@ def start_session(body: StartIn, user: User = Depends(require_patient), db: DbSe
     token = secrets.token_urlsafe(16)
     cmd = [
         sys.executable,
-        os.path.join(SRC_DIR, "session_runner.py"),
+        "-m", "rehab.session_runner",
         "--plan-id", str(body.plan_id),
         "--source", source,
         "--stream-port", str(STREAM_PORT),
@@ -301,7 +296,9 @@ def start_session(body: StartIn, user: User = Depends(require_patient), db: DbSe
         "--stream-token", token,
     ]
     # stdin=DEVNULL: no terminal pain question - the web page asks instead
-    proc = subprocess.Popen(cmd, cwd=PROJECT_ROOT, stdin=subprocess.DEVNULL)
+    # backend/ on the path: the runner is part of the rehab package and uses the shared database
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(filter(None, [BACKEND_DIR, os.environ.get("PYTHONPATH")])))
+    proc = subprocess.Popen(cmd, cwd=PROJECT_ROOT, stdin=subprocess.DEVNULL, env=env)
     _runner["proc"] = proc
     return {
         "started": True,

@@ -10,8 +10,8 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-import seed
-from api import app
+from rehab import seed
+from rehab.api import app
 
 
 @pytest.fixture(scope="module")
@@ -159,8 +159,8 @@ def test_other_patient_cannot_use_my_items(client):
 
 def test_camera_session_saved_by_runner_counts_as_done(client):
     """session_runner.py saves through crud.save_session - check status/mode and the today list."""
-    from crud import get_plan, save_session
-    from database import SessionLocal
+    from rehab.crud import get_plan, save_session
+    from rehab.database import SessionLocal
 
     th, ph, user, pid = new_patient_with_plan(client, "p4f@x.com")
     item = client.get("/me/today", headers=ph).json()["items"][0]  # mini_squat 2 x 5

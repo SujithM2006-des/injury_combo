@@ -18,10 +18,10 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session as DbSession
 
-from clock import local_today, utc_to_local
-from crud import current_prescription, get_sessions, list_prescriptions
-from models import ExercisePlan
-from serializers import days_label, parse_days, plan_out
+from .clock import local_today, utc_to_local
+from .crud import current_prescription, get_sessions, list_prescriptions
+from .models import ExercisePlan
+from .serializers import days_label, parse_days, plan_out
 
 STREAK_RULE = (
     "A day counts when every exercise scheduled for that day is completed (with the camera or confirmed by you). "

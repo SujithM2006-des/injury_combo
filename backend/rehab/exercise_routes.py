@@ -11,11 +11,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session as DbSession
 
-from crud import log_action
-from database import get_db
-from exercises import BUILT_IN, CUSTOM_PREFIX, EXERCISES, JOINTS, register_custom, unregister_custom
-from models import CustomExercise, ExercisePlan, User
-from security import require_therapist
+from .crud import log_action
+from .database import get_db
+from .exercises import BUILT_IN, CUSTOM_PREFIX, EXERCISES, JOINTS, register_custom, unregister_custom
+from .models import CustomExercise, ExercisePlan, User
+from .security import require_therapist
 
 router = APIRouter(tags=["exercises"])
 

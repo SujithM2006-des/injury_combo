@@ -7,8 +7,8 @@ Run from D:\\PROJECT\\KSR (venv active):
 
 from test_phase4_patient_flow import client, login, new_patient_with_plan, rid  # noqa: F401 (client is a fixture)
 
-from database import SessionLocal
-from models import RepLog, Session
+from rehab.database import SessionLocal
+from rehab.models import RepLog, Session
 
 
 def give_consent(client, ph):

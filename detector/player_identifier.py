@@ -12,7 +12,7 @@ import easyocr
 import cv2
 from datetime import datetime
 
-sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from crypto_store import encrypt_text
 from database import SessionLocal

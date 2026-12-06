@@ -123,7 +123,7 @@ class InjuryEvent(Base):
     id_detail = Column(EncryptedText, nullable=True)
     id_confidence = Column(EncryptedFloat, nullable=True)
     identified_at = Column(EncryptedDateTime, nullable=True)
-    # Gemini second opinion (see src/gemini_verifier.py)
+    # Gemini second opinion (see detector/gemini_verifier.py)
     gemini_verdict = Column(EncryptedText, nullable=True)        # real_fall / false_alarm / unsure / error
     gemini_confidence = Column(EncryptedFloat, nullable=True)
     gemini_reason = Column(EncryptedText, nullable=True)

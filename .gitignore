@@ -1,45 +1,51 @@
-cd "D:\PROJECT\New folder\Technovation-main"
-@'
-# ---------- Python ----------
-__pycache__/
-*.pyc
-*.pyo
-.venv/
-venv/
+# ===== NEVER COMMIT: keys and secrets =====
+.env
+.env.*
+!.env.example
+*.env
+secrets/
+*.key
+*.secret
 
-# ---------- Node / frontend ----------
-node_modules/
-frontend/dist/
+# ===== Personal / medical data (encrypted or not, keep it off GitHub) =====
+output/
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.csv
+known_players/
+known_players_auto/
+.deepface/
 
-# ---------- Large files ----------
+# ===== Large or downloadable files =====
 videos/
 *.mp4
 *.avi
 *.mov
 *.webm
 *.pt
+*.onnx
 
-# ---------- Generated output (clips, logs, WhatsApp login!) ----------
-output/
+# ===== Logs =====
 run_log*.txt
 *.log
 
-# ---------- Local databases / learned data ----------
-src/player_identifications.db
-*.db
-known_players_auto/
-known_players/
+# ===== Python =====
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/
 
-# ---------- DeepFace / secrets / editor ----------
-.deepface/
-.env
+# ===== Node / frontend =====
+node_modules/
+frontend/dist/
+
+# ===== Editors / OS =====
+*.bak
 .vscode/
 .idea/
 Thumbs.db
 .DS_Store
-'@ | Set-Content -Path .gitignore -Encoding ascii
-.env
-*.env
-src/.env
-node_modules/
-*.bak

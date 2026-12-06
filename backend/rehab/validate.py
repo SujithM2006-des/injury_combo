@@ -29,9 +29,9 @@ import time
 import cv2
 from ultralytics import YOLO
 
-from exercises import EXERCISES, get_exercise, measure, resolve_exercise
-from pose_angle_test import MODEL_PATH, PROCESS_MAX_SIDE, draw_active_leg, draw_body, open_source, resize_to_max_side
-from rep_counter import RepCounter
+from .exercises import EXERCISES, get_exercise, measure, resolve_exercise
+from .pose_angle_test import MODEL_PATH, PROCESS_MAX_SIDE, draw_active_leg, draw_body, open_source, resize_to_max_side
+from .rep_counter import RepCounter
 
 OUT_DIR = os.path.join("output", "validation")
 VALID_RESULTS = {"GOOD", "UNDER", "OVER"}

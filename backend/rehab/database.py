@@ -1,43 +1,33 @@
 """
-ReHabRep - Database connection (SQLAlchemy).
+ReHabRep - Database connection.
 
-Default: a local SQLite file (data\\rehabrep.db) - zero setup, perfect for
-the hackathon demo.
-
-To use PostgreSQL instead, set the DATABASE_URL environment variable, e.g.
-    $env:DATABASE_URL = "postgresql+psycopg2://postgres:password@localhost:5432/rehabrep"
+RehabRep shares AthleteGuard's database connection (backend/database.py, DATABASE_URL) but keeps
+its own table registry (Base), so its tables are created next to the match tables. Every RehabRep
+table name starts with "rehab_" so it never collides with a match table.
 """
 
 import os
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy.orm import declarative_base
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from database import DATABASE_URL, SessionLocal, engine, get_db  # noqa: F401  (AthleteGuard's shared connection)
+
+# repo root: backend/rehab/database.py -> backend/rehab -> backend -> root
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA_DIR = os.getenv("REHABREP_DATA_DIR", os.path.join(PROJECT_ROOT, "data"))  # tests use a temp folder
 os.makedirs(DATA_DIR, exist_ok=True)
+# the match side's output folder (player logins, assessments) - same rule as backend/main.py
+OUTPUT_DIR = os.environ.get("ATHLETEGUARD_OUTPUT_DIR") or os.path.join(PROJECT_ROOT, "output")
 
-DEFAULT_SQLITE_URL = "sqlite:///" + os.path.join(DATA_DIR, "rehabrep.db").replace("\\", "/")
-DATABASE_URL = os.getenv("DATABASE_URL", DEFAULT_SQLITE_URL)
-
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-
-engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 Base = declarative_base()
 
 
 def init_db():
-    """Create all tables (safe to call many times)."""
-    import models  # noqa: F401  (registers the tables on Base)
+    """Create all RehabRep tables (safe to call many times)."""
+    import database as ag_database  # AthleteGuard's registry: the login table (users) must exist too
+    import models as ag_models  # noqa: F401
 
+    from . import models  # noqa: F401  (registers the tables on Base)
+
+    ag_database.Base.metadata.create_all(bind=engine)
     Base.metadata.create_all(bind=engine)
-
-
-def get_db():
-    """FastAPI dependency: yields a DB session and always closes it."""
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
