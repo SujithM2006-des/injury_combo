@@ -88,6 +88,22 @@ cd frontend && npm run dev        # http://localhost:5173
 
 The pose model (`yolo11n-pose.pt`) downloads on the first rehab session.
 
+### Faster match detection (NVIDIA GPU, once per PC)
+
+The match detector runs about twice as fast with its pose model compiled for your GPU by TensorRT,
+with practically the same results (same players found, keypoints within a third of a pixel):
+
+```
+pip install tensorrt-cu12 onnx onnxslim
+cd detector
+python build_engine.py        # takes 10-20 minutes, writes yolo11m-pose-736x1280-fp16.engine
+```
+
+The detector uses the engine by itself when it is there and the video is 16:9 (broadcast footage);
+any other video keeps the normal model. `DETECTOR_TENSORRT=0` turns it off. Build it again after
+changing GPU or TensorRT version. The detector prints a `[SPEED]` line every 300 frames with the
+frames per second and the time each stage takes.
+
 ## Tests
 
 ```

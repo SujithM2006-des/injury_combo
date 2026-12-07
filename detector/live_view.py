@@ -18,7 +18,7 @@ import cv2
 import requests
 
 API_BASE = "http://127.0.0.1:8000"
-LIVE_FPS = 12            # frames per second sent to the website
+LIVE_FPS = 25            # frames per second sent to the website (smooth playback; encoding runs on this thread)
 LIVE_WIDTH = 960         # frames are downscaled to this width
 JPEG_QUALITY = 70
 REQUEST_TIMEOUT = 2

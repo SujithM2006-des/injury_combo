@@ -9,6 +9,7 @@ import unicodedata
 from collections import deque
 from datetime import datetime
 
+import numpy as np
 import torch
 from ultralytics import YOLO
 
@@ -56,6 +57,42 @@ TRACKER_CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "track
 print("Loading model...", POSE_MODEL, "| imgsz", INFER_IMGSZ, "| device:", "GPU" if DEVICE == 0 else "CPU")
 
 model = YOLO(POSE_MODEL)
+POSE_PRECISION = {"quantize": 16} if DEVICE == 0 else {}   # GPU BOOST: FP16 on the GPU
+
+# TensorRT: the same pose model compiled for this GPU (python build_engine.py, once) runs about twice
+# as fast with the same answers. It has one fixed input shape, so it is used only when this video
+# gives the model exactly that shape (16:9 broadcast footage at imgsz 1280 -> 736 x 1280);
+# any other video keeps the normal model. DETECTOR_TENSORRT=0 turns it off.
+POSE_ENGINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "yolo11m-pose-736x1280-fp16.engine")
+POSE_ENGINE_SHAPE = (736, 1280)
+
+
+def _model_input_shape(width, height, imgsz=1280, stride=32):
+    """The (height, width) the normal model is fed for a frame of this size."""
+    r = imgsz / max(width, height)
+    h, w = round(height * r), round(width * r)
+    return (math.ceil(h / stride) * stride, math.ceil(w / stride) * stride)
+
+
+def use_tensorrt_if_it_fits(width, height):
+    global model, POSE_PRECISION, INFER_IMGSZ
+    if DEVICE != 0 or POSE_MODEL != "yolo11m-pose.pt" or INFER_IMGSZ != 1280:
+        return
+    if os.getenv("DETECTOR_TENSORRT", "1").strip() == "0" or not os.path.isfile(POSE_ENGINE):
+        print("[MODEL] TensorRT engine not used (run detector\\build_engine.py once to build it)")
+        return
+    if _model_input_shape(width, height) != POSE_ENGINE_SHAPE:
+        print("[MODEL] TensorRT engine not used: this video's shape differs from the engine's")
+        return
+    try:
+        engine = YOLO(POSE_ENGINE, task="pose")
+        engine.predict(np.zeros((height, width, 3), np.uint8), verbose=False, device=0,
+                       imgsz=POSE_ENGINE_SHAPE)  # load + warm up now, not on the first match frame
+    except Exception as e:
+        print("[MODEL] TensorRT engine could not be loaded, using the normal model:", e)
+        return
+    model, POSE_PRECISION, INFER_IMGSZ = engine, {}, POSE_ENGINE_SHAPE
+    print("[MODEL] Pose model: TensorRT FP16 engine", POSE_ENGINE_SHAPE)
 
 if not os.path.isfile(TRACKER_CONFIG):
     print("[WARNING] Tracker config not found at", TRACKER_CONFIG, "- using the default tracker")
@@ -231,6 +268,8 @@ fps = cap.get(cv2.CAP_PROP_FPS)
 total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 
 EFFECTIVE_FPS = fps if fps and fps > 0 else 30
+
+use_tensorrt_if_it_fits(int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or 1920, int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) or 1080)
 
 print("FPS:", round(EFFECTIVE_FPS, 2), "| Total frames:", total_frames)
 
@@ -1286,6 +1325,116 @@ def read_control():
     return bool(ctl.get("paused")), bool(ctl.get("stop"))
 
 
+# PIPELINE: three stages on their own threads, one frame each, in order:
+#   1. pose model    (GPU)  - frame N+2
+#   2. tracker       (BoT-SORT + ReID) - frame N+1
+#   3. the loop below: falls, identification, drawing - frame N
+# It is exactly what model.track() does (ultralytics/trackers/track.py: predict with conf 0.1, then
+# tracker.update on the boxes and the frame), split so the stages no longer wait for each other.
+# Same frames, same order, same tracker -> the same track ids, boxes and keypoints as before.
+# Video files keep every frame (short queues); a live camera keeps the newest (the capture thread
+# already drops old frames).
+from ultralytics.trackers.track import TRACKER_MAP
+from ultralytics.utils import YAML, IterableSimpleNamespace
+from ultralytics.utils.checks import check_yaml
+
+
+def _make_tracker():
+    cfg = IterableSimpleNamespace(**YAML.load(check_yaml(TRACKER_CONFIG)))  # also finds the bundled botsort.yaml
+    cfg.device = torch.device("cuda:0" if DEVICE == 0 else "cpu")  # the ReID model runs where the pose model runs
+    return TRACKER_MAP[cfg.tracker_type](args=cfg)
+
+
+def _apply_tracker(tracker, result):
+    tracks = tracker.update(result.boxes.cpu().numpy(), result.orig_img, feats=None)
+    if len(tracks) == 0:
+        return result
+    result = result[tracks[:, -1].astype(int)]
+    result.update(boxes=torch.as_tensor(tracks[:, :-1], device=result.boxes.data.device))
+    return result
+
+
+class _PosePipeline:
+    def __init__(self, source, live):
+        size = 2 if live else 8
+        self.source = source
+        self.detected = _q.Queue(maxsize=size)
+        self.tracked = _q.Queue(maxsize=size)
+        self.tracker = _make_tracker()
+        self.stopped = False
+        self.busy = {"read": 0.0, "pose": 0.0, "tracker": 0.0}   # seconds each stage worked (speed report)
+        for target in (self._detect, self._track):
+            threading.Thread(target=target, daemon=True).start()
+
+    def _detect(self):
+        while not self.stopped:
+            t0 = _time.perf_counter()
+            ok, frame = self.source.read()
+            t1 = _time.perf_counter()
+            self.busy["read"] += t1 - t0
+            item = (ok, frame, None)
+            if ok:
+                try:
+                    item = (True, frame, model.predict(
+                        frame,
+                        conf=0.1,              # as model.track(): the tracker needs low-confidence boxes too
+                        batch=1,
+                        mode="track",
+                        verbose=False,
+                        device=DEVICE,
+                        imgsz=INFER_IMGSZ,
+                        **POSE_PRECISION,
+                    )[0])
+                except Exception as e:         # handed to the loop, which stops like before
+                    item = (e, frame, None)
+                self.busy["pose"] += _time.perf_counter() - t1
+            self.detected.put(item)
+            if item[0] is not True:
+                break
+
+    def _track(self):
+        while not self.stopped:
+            ok, frame, result = self.detected.get()
+            if ok is True:
+                t0 = _time.perf_counter()
+                try:
+                    result = _apply_tracker(self.tracker, result)
+                except Exception as e:
+                    ok = e
+                self.busy["tracker"] += _time.perf_counter() - t0
+            self.tracked.put((ok, frame, result))
+            if ok is not True:
+                break
+
+    def read(self):
+        ok, frame, result = self.tracked.get()
+        if isinstance(ok, Exception):
+            raise ok
+        return ok, frame, result
+
+    def stop(self):
+        self.stopped = True
+
+
+pose_worker = _PosePipeline(cap, SOURCE_MODE in ("webcam", "capture_card"))
+
+# SPEED REPORT: every SPEED_REPORT_FRAMES frames, frames per second and the time per frame of each
+# stage. The slowest stage sets the speed (they run at the same time).
+SPEED_REPORT_FRAMES = 300
+_speed = {"t": _time.perf_counter(), "frame": 0, "loop": 0.0, "busy": dict(pose_worker.busy)}
+
+
+def speed_report(loop_seconds):
+    _speed["loop"] += loop_seconds
+    if frame_count - _speed["frame"] < SPEED_REPORT_FRAMES:
+        return
+    now, n = _time.perf_counter(), frame_count - _speed["frame"]
+    busy = {k: (v - _speed["busy"][k]) * 1000 / n for k, v in pose_worker.busy.items()}
+    print("[SPEED] {:.1f} fps | per frame: read {:.0f} ms, pose {:.0f} ms, tracker {:.0f} ms, "
+          "checks + identification + drawing {:.0f} ms".format(
+              n / (now - _speed["t"]), busy["read"], busy["pose"], busy["tracker"], _speed["loop"] * 1000 / n))
+    _speed.update(t=now, frame=frame_count, loop=0.0, busy=dict(pose_worker.busy))
+
 # VIDEO LOOP
 
 while not stop_requested:
@@ -1308,7 +1457,8 @@ while not stop_requested:
             print("\n[STOP] Stop requested from the website - saving clips and the report...")
             stop_requested = True
             continue
-    ret, frame = cap.read()
+    ret, frame, result = pose_worker.read()   # pose + tracking already done by the worker
+    _loop_t0 = _time.perf_counter()
     if not ret:
         print("End of video reached (or read failed)")
         break
@@ -1329,16 +1479,6 @@ while not stop_requested:
     is_gameplay_shot = green_fraction >= MIN_PITCH_GREEN_FRACTION
     if not is_gameplay_shot:
         stats_non_gameplay_frames += 1
-    results = model.track(
-        frame,
-        persist=True,
-        verbose=False,
-        device=DEVICE,
-        imgsz=INFER_IMGSZ,
-        tracker=TRACKER_CONFIG,
-        half=(DEVICE == 0),   # GPU BOOST: FP16 on the GPU
-    )
-    result = results[0]
     # CLEAN OVERLAY: boxes + body landmarks only (no 'id:12 person 0.84' text)
     annotated_frame = result.plot(labels=False, conf=False)
     player_boxes_this_frame = {}
@@ -1660,6 +1800,7 @@ while not stop_requested:
     # CLIP BUFFERS: annotated frame for the saved clip, raw frame for Gemini
     update_clips(shrink_for_clip(annotated_frame), shrink_for_clip(frame))
     live_view.push(annotated_frame)
+    speed_report(_time.perf_counter() - _loop_t0)
     # GPU BOOST: wait only for the time left in this frame, not a full extra frame
     _now = _time.perf_counter()
     _left_ms = int((1.0 / EFFECTIVE_FPS - (_now - globals().get('_last_frame_t', _now))) * 1000)
@@ -1687,6 +1828,7 @@ while not stop_requested:
 # SHUTDOWN
 
 live_view.stop()
+pose_worker.stop()
 cap.release()
 if SHOW_WINDOW:
     cv2.destroyAllWindows()

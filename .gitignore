@@ -26,6 +26,7 @@ videos/
 *.webm
 *.pt
 *.onnx
+*.engine
 
 # ===== Logs =====
 run_log*.txt
