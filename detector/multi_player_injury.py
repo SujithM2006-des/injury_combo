@@ -1128,8 +1128,14 @@ def fall_cooldown_over(track_id):
 def record_event(track_id, event_type, region, movement, risk, log_name, frame=None, box=None):
     global stats_merged_falls
     ident = None
+    if id_worker is not None:
+        id_worker.catch_up()          # jersey reads up to this frame, as when they ran in the loop
     if event_type == "FALL" and frame is not None and box is not None:
-        ident = resolve_fall_identity(track_id, frame, box)
+        if id_worker is not None:
+            with id_worker.lock:
+                ident = resolve_fall_identity(track_id, frame, box)
+        else:
+            ident = resolve_fall_identity(track_id, frame, box)
     else:
         ident = track_identity.get(track_id)
     # ---- same incident as a fall saved a moment ago? merge instead of a new event ----
@@ -1418,10 +1424,104 @@ class _PosePipeline:
 
 pose_worker = _PosePipeline(cap, SOURCE_MODE in ("webcam", "capture_card"))
 
+
+class _IdentifyWorker:
+    """Jersey reading (identifier.identify + remember_crop) on its own thread.
+
+    Same calls, same inputs and the same order as when the loop made them, so the same identities
+    come out, only a few frames later; OCR bursts no longer slow the video. New identities go back
+    to the loop (apply_identities), which alone writes track_identity. Before an event is saved the
+    loop waits for the worker to catch up, so the event sees every crop up to that frame, as before."""
+
+    def __init__(self, ident):
+        self.ident = ident
+        self.lock = threading.Lock()          # every identifier call, from either thread
+        # one per player per frame. Full = the loop waits; small enough that waiting for it before
+        # an event is saved stays under about 2 s
+        self.jobs = _q.Queue(maxsize=300)
+        self.found = _q.Queue()
+        self.busy = 0.0
+        self.thread = threading.Thread(target=self._run, daemon=True, name="identify")
+        self.thread.start()
+
+    def submit(self, track_id, frame, box, frame_index, points, conf):
+        self.jobs.put((track_id, frame, box, frame_index, points, conf))
+
+    def _run(self):
+        while True:
+            job = self.jobs.get()
+            try:
+                if job is None:
+                    return
+                self._one(*job)
+            finally:
+                self.jobs.task_done()
+
+    def _one(self, track_id, frame, box, frame_index, points, conf):
+        t0 = _time.perf_counter()
+        with self.lock:
+            try:
+                ident = self.ident.identify(
+                    track_id, frame, box,
+                    frame_index=frame_index, keypoints=points, keypoint_conf=conf,
+                )
+            except Exception as e:
+                ident = None
+                if DEBUG_FALL_METRICS:
+                    print("[ID] identify() error on track", track_id, ":", e)
+            # keep recent jersey crops so a fall can be identified
+            # from the frames BEFORE the player went down
+            try:
+                self.ident.remember_crop(
+                    track_id, frame, box, frame_index, keypoints=points, keypoint_conf=conf,
+                )
+            except Exception as e:
+                if DEBUG_FALL_METRICS:
+                    print("[ID] remember_crop() error on track", track_id, ":", e)
+        self.busy += _time.perf_counter() - t0
+        if ident is not None and ident.get("player_id") is not None:
+            self.found.put((track_id, ident))
+
+    def catch_up(self):
+        """Wait until every submitted player is processed, then take the new identities."""
+        self.jobs.join()
+        apply_identities()
+
+    def stop(self):
+        self.jobs.put(None)
+        self.thread.join()
+        apply_identities()
+
+
+def apply_identities():
+    """Identities the worker found since the last call (main loop only)."""
+    global face_announced
+    if id_worker is None:
+        return
+    while True:
+        try:
+            track_id, ident = id_worker.found.get_nowait()
+        except _q.Empty:
+            break
+        if track_id not in track_identity:
+            track_identity[track_id] = ident
+            print("[ID] Track", track_id, "->", ident["player_name"], "via", ident["method"])
+    # face recognition switches on by itself once the first face is learned
+    if not face_announced and identifier.face_ready:
+        face_announced = True
+        print("[ID] Face recognition: ON (faces learned automatically from jersey reads)")
+        system_status.add_info(
+            face_ready=True,
+            face_engines=system_status.loaded_libraries(system_status._FACE_LIBRARIES),
+        )
+
+
+id_worker = _IdentifyWorker(identifier) if identifier is not None else None
+
 # SPEED REPORT: every SPEED_REPORT_FRAMES frames, frames per second and the time per frame of each
 # stage. The slowest stage sets the speed (they run at the same time).
 SPEED_REPORT_FRAMES = 300
-_speed = {"t": _time.perf_counter(), "frame": 0, "loop": 0.0, "busy": dict(pose_worker.busy)}
+_speed = {"t": _time.perf_counter(), "frame": 0, "loop": 0.0, "busy": dict(pose_worker.busy), "id": 0.0}
 
 
 def speed_report(loop_seconds):
@@ -1430,10 +1530,12 @@ def speed_report(loop_seconds):
         return
     now, n = _time.perf_counter(), frame_count - _speed["frame"]
     busy = {k: (v - _speed["busy"][k]) * 1000 / n for k, v in pose_worker.busy.items()}
+    id_busy = id_worker.busy if id_worker is not None else 0.0
     print("[SPEED] {:.1f} fps | per frame: read {:.0f} ms, pose {:.0f} ms, tracker {:.0f} ms, "
-          "checks + identification + drawing {:.0f} ms".format(
-              n / (now - _speed["t"]), busy["read"], busy["pose"], busy["tracker"], _speed["loop"] * 1000 / n))
-    _speed.update(t=now, frame=frame_count, loop=0.0, busy=dict(pose_worker.busy))
+          "checks + drawing {:.0f} ms, identification {:.0f} ms ({} waiting)".format(
+              n / (now - _speed["t"]), busy["read"], busy["pose"], busy["tracker"], _speed["loop"] * 1000 / n,
+              (id_busy - _speed["id"]) * 1000 / n, id_worker.jobs.qsize() if id_worker is not None else 0))
+    _speed.update(t=now, frame=frame_count, loop=0.0, busy=dict(pose_worker.busy), id=id_busy)
 
 # VIDEO LOOP
 
@@ -1463,6 +1565,7 @@ while not stop_requested:
         print("End of video reached (or read failed)")
         break
     frame_count += 1
+    apply_identities()
     system_status.update(
         frame=frame_count,
         events=len(event_log),
@@ -1551,47 +1654,13 @@ while not stop_requested:
 
             # PLAYER IDENTIFICATION (every frame — the identifier returns its cached answer
             # once a track is confirmed, and needs every frame to keep hand-off tracking accurate)
-            if identifier is not None:
-                try:
-                    ident = identifier.identify(
-                        track_id, frame,
-                        (float(x1), float(y1), float(x2), float(y2)),
-                        frame_index=frame_count,
-                        keypoints=points,
-                        keypoint_conf=conf,
-                    )
-                except Exception as e:
-                    ident = None
-                    if DEBUG_FALL_METRICS:
-                        print("[ID] identify() error on track", track_id, ":", e)
-                # keep recent jersey crops so a fall can be identified
-                # from the frames BEFORE the player went down
-                try:
-                    identifier.remember_crop(
-                        track_id, frame,
-                        (float(x1), float(y1), float(x2), float(y2)),
-                        frame_count,
-                        keypoints=points,
-                        keypoint_conf=conf,
-                    )
-                except Exception as e:
-                    if DEBUG_FALL_METRICS:
-                        print("[ID] remember_crop() error on track", track_id, ":", e)
-                if (
-                    ident is not None
-                    and ident.get("player_id") is not None
-                    and track_id not in track_identity
-                ):
-                    track_identity[track_id] = ident
-                    print("[ID] Track", track_id, "->", ident["player_name"], "via", ident["method"])
-                # face recognition switches on by itself once the first face is learned
-                if not face_announced and identifier.face_ready:
-                    face_announced = True
-                    print("[ID] Face recognition: ON (faces learned automatically from jersey reads)")
-                    system_status.add_info(
-                        face_ready=True,
-                        face_engines=system_status.loaded_libraries(system_status._FACE_LIBRARIES),
-                    )
+            # (on its own thread: see _IdentifyWorker)
+            if id_worker is not None:
+                id_worker.submit(
+                    track_id, frame,
+                    (float(x1), float(y1), float(x2), float(y2)),
+                    frame_count, points, conf,
+                )
 
             # FALLS ONLY DURING PLAY: not on close-ups of coaches/crowd, and only when legs are visible
             is_closeup = box_height > MAX_BOX_HEIGHT_FRACTION * frame_h
@@ -1829,6 +1898,8 @@ while not stop_requested:
 
 live_view.stop()
 pose_worker.stop()
+if id_worker is not None:
+    id_worker.stop()                  # finishes the jersey reads still queued
 cap.release()
 if SHOW_WINDOW:
     cv2.destroyAllWindows()
