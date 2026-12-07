@@ -5,7 +5,7 @@ import { request } from './client'
 import { mapAudit, mapList, mapPatient, mapPlan, mapPrescription, mapSession, mapTherapist, mapUser } from './mappers'
 import type {
   AdminAccount, AdminOverview, AdminPatientGroup, AuditEntry, ConsentText, EmergencyAlertInfo, EmergencyAlertResult,
-  Exercise, ExerciseSuggestions, GuidedSessionInput, InvitationInfo, LoginAnswer, MyConsent, NewAdmin, NewExercise, NewPatient,
+  Exercise, ExerciseSuggestions, GuidedSessionInput, LiveVitals, InvitationInfo, LoginAnswer, MyConsent, NewAdmin, NewExercise, NewPatient,
   PatientSummary, PlanAction, PlanItem, Prescription, RegistrationConfig, RehabSession, RehabUser, SafetyInfo,
   SavePlanInput, SessionInput, SkipInput, SkipResult, StartedSession, TherapistRow, Today, TrendPoint, Verification,
 } from '../types'
@@ -63,6 +63,7 @@ export const api = {
   // patient
   myPlans: () => request<PlanItem[]>('GET', '/my/plans').then(mapList(mapPlan)),
   mySessions: () => request<RehabSession[]>('GET', '/my/sessions').then(mapList(mapSession)),
+  myVitals: () => request<{ reading: LiveVitals | null }>('GET', '/my/vitals/latest'),
   sessionInput: (planId: number | string) => request<SessionInput>('GET', `/my/sessions/input?plan_id=${enc(String(planId))}`),
   startSession: (planId: number | string, useCamera = false) =>
     request<StartedSession>('POST', '/my/sessions/start', { json: { plan_id: Number(planId), use_camera: useCamera } }),

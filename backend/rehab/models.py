@@ -14,6 +14,7 @@ consent_records    each consent decision a patient makes (version of the text, c
 sessions           one row per exercise session: camera-tracked, patient-confirmed (guided) or skipped
 rep_logs           one row per rep inside a camera-tracked session
 custom_exercises   exercises a therapist added to the library; each is measured like a built-in one
+vitals             heart rate / SpO2 readings from the wristband during rehab
 credential_documents  certificates a clinician (or an admin for them) uploaded for verification
                    (doctor: NEET + medical registration; physiotherapist: council registration)
 
@@ -327,3 +328,17 @@ class RepLog(Base):
     time_s = Column(EncryptedFloat, nullable=True)
 
     session = relationship("Session", back_populates="reps")
+
+
+class VitalReading(Base):
+    """Heart rate / SpO2 from the wristband while the patient exercises (see vitals.py)."""
+
+    __tablename__ = "rehab_vitals"
+
+    id = Column(Integer, primary_key=True, index=True)
+    patient_id = Column(Integer, ForeignKey("rehab_patients.id"), nullable=False, index=True)
+    # all encrypted; `at` is patient-local time like the session times, so a session finds its readings
+    at = Column(EncryptedDateTime, nullable=False)
+    heart_rate = Column(EncryptedInt, nullable=False)
+    spo2 = Column(EncryptedInt, nullable=True)
+    source = Column(EncryptedText, nullable=True)  # band | virtual

@@ -1666,6 +1666,19 @@ a.list-row:hover .list-title {
   gap: 6px;
   flex-wrap: wrap;
 }
+.live-vitals {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff1f2;
+  color: #9f1239;
+}
+.live-vitals b {
+  font-size: 1.25rem;
+}
+.live-vitals.bad {
+  background: #fee2e2;
+  color: #b91c1c;
+}
 .live-actions {
   display: flex;
   flex-direction: column;

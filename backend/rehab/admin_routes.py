@@ -40,7 +40,7 @@ from .crud import (
     save_credential_document,
 )
 from .database import get_db
-from .models import Patient, Session, TherapistProfile, User
+from .models import Patient, Session, TherapistProfile, User, VitalReading
 from .security import require_admin, therapist_status_out
 from .serializers import HIGH_PAIN, patient_summary
 from .therapist_routes import read_document
@@ -249,13 +249,14 @@ def patients_by_therapist(admin: User = Depends(require_admin), db: DbSession = 
 
 @router.post("/patients/{patient_id}/clear-sessions")
 def clear_sessions(patient_id: int, body: ReasonIn, admin: User = Depends(require_admin), db: DbSession = Depends(get_db)):
-    """Delete every session (and its reps) of one patient. Account, plans and consent are kept."""
+    """Delete every session (with its reps and wristband vitals) of one patient. Account, plans and consent are kept."""
     patient = db.query(Patient).filter(Patient.id == patient_id).first()
     if patient is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Patient not found")
     sessions = db.query(Session).filter(Session.patient_id == patient.id).all()
     for s in sessions:
         db.delete(s)  # rep logs go with it (cascade)
+    db.query(VitalReading).filter(VitalReading.patient_id == patient.id).delete()
     db.commit()
     log_action(db, admin.id, "SESSIONS_CLEARED", "PATIENT", patient.id, f"{len(sessions)} session(s): {body.reason.strip()}")
     return {"patient_id": patient.id, "deleted": len(sessions)}

@@ -3250,6 +3250,33 @@ def band_summary(player_id: int, key: str = Query(""), db: Session = Depends(get
     return _band_summary(player_id, key, db)
 
 
+# WRISTBAND - REHAB VITALS (wristband/vitals_uploader.py or the band itself)
+# POST /band/vitals?key=...  {"player_id": 11 or "patient_id": 2, "heart_rate": 92, "spo2": 97}
+# Stored for that player's rehab record (backend/rehab/vitals.py); the live session page and the
+# session report show it.
+class BandVitalsRequest(BaseModel):
+    player_id: Optional[int] = None
+    patient_id: Optional[int] = None
+    heart_rate: float
+    spo2: Optional[float] = None
+    source: Optional[str] = "band"
+
+
+@app.post("/band/vitals")
+def band_vitals(request: BandVitalsRequest, key: str = Query(""), db: Session = Depends(get_db)):
+    from rehab import vitals as rehab_vitals
+
+    if key != _band_key():
+        raise HTTPException(status_code=403, detail="Wrong band key")
+    patient = rehab_vitals.find_patient(db, player_id=request.player_id, patient_id=request.patient_id)
+    if patient is None:
+        raise HTTPException(status_code=404, detail="No rehab record for this band (give player_id or patient_id)")
+    try:
+        return rehab_vitals.record(db, patient, request.heart_rate, request.spo2, request.source)
+    except rehab_vitals.VitalsError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 # ============================================
 # ADMIN SETTINGS (Settings page for the admin)
 #   detection  -> output/detection_settings.json (read by detector/multi_player_injury.py at start)

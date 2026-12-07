@@ -5,6 +5,8 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Line,
+  LineChart,
   ReferenceArea,
   ResponsiveContainer,
   Tooltip,
@@ -129,6 +131,46 @@ export default function SessionReport() {
             <span className="stat-num">{s.duration_s ? fmtDuration(s.duration_s) : UNAVAILABLE}</span>
             <span className="stat-label">Exercise time</span>
           </div>
+        </div>
+      )}
+
+      {s.vitals && (
+        <div className="card">
+          <h3>Heart rate during the session (wristband)</h3>
+          <div className="stats">
+            <div className="stat">
+              <span className="stat-num">{s.vitals.hr_avg}</span>
+              <span className="stat-label">Average bpm</span>
+            </div>
+            <div className="stat">
+              <span className={`stat-num ${s.vitals.hr_max >= 160 ? "bad" : ""}`}>{s.vitals.hr_max}</span>
+              <span className="stat-label">Highest bpm</span>
+            </div>
+            <div className="stat">
+              <span className="stat-num">{s.vitals.hr_min}</span>
+              <span className="stat-label">Lowest bpm</span>
+            </div>
+            <div className="stat">
+              <span className={`stat-num ${s.vitals.spo2_min != null && s.vitals.spo2_min < 92 ? "warn" : ""}`}>
+                {s.vitals.spo2_min != null ? `${s.vitals.spo2_min}%` : UNAVAILABLE}
+              </span>
+              <span className="stat-label">Lowest SpO2 (estimate)</span>
+            </div>
+          </div>
+          {s.vitals.points.length > 2 && (
+            <div className="chart">
+              <ResponsiveContainer width="100%" height={180}>
+                <LineChart data={s.vitals.points.map((p) => ({ time: p.at ? p.at.slice(11, 19) : "", hr: p.heart_rate }))}>
+                  <CartesianGrid stroke="#eef0f7" vertical={false} />
+                  <XAxis dataKey="time" tick={{ fontSize: 11, fill: "#5d6585" }} minTickGap={30} />
+                  <YAxis domain={["dataMin - 10", "dataMax + 10"]} tick={{ fontSize: 11, fill: "#5d6585" }} unit=" bpm" width={70} />
+                  <Tooltip formatter={(v) => [`${v} bpm`, "Heart rate"]} />
+                  <Line type="monotone" dataKey="hr" stroke="#e11d48" strokeWidth={2} dot={false} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+          <p className="muted small">{s.vitals.readings} readings from the wristband. Estimates for guidance, not a clinical measurement.</p>
         </div>
       )}
 

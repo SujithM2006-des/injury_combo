@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, getUser, newRequestId, updateUser, errMsg, type RehabSession, type SessionInput, type StartedSession, type TodayItem } from "../api";
+import { api, getUser, newRequestId, updateUser, errMsg, type LiveVitals, type RehabSession, type SessionInput, type StartedSession, type TodayItem } from "../api";
 import { FollowedBadge, ModeBadge, SessionStatusBadge } from "../components/Badge";
 import SafetyNote from "../components/SafetyNote";
 import { Icon } from "../components/Icons";
@@ -13,6 +13,7 @@ import { Icon } from "../components/Icons";
 //   done    -> summary
 const POLL_MS = 2000; // looking for the saved session
 const STATUS_MS = 500; // live numbers from the running session
+const VITALS_MS = 3000; // wristband heart rate
 const ZONE_CLASS: Record<string, string> = { GOOD: "ok", UNDER: "warn", OVER: "bad" };
 
 /** What session_runner.py serves at /status while a session runs. */
@@ -45,6 +46,22 @@ function LiveSession({ stream, item, onStop }: LiveProps) {
   const q = `t=${encodeURIComponent(stream.token)}`;
   const [st, setSt] = useState<LiveStatus>({ phase: "loading" });
   const [stopping, setStopping] = useState(false);
+  const [vitals, setVitals] = useState<LiveVitals | null>(null); // wristband, if one is sending
+
+  useEffect(() => {
+    let alive = true;
+    const tick = () =>
+      api
+        .myVitals()
+        .then((v) => alive && setVitals(v.reading))
+        .catch(() => alive && setVitals(null));
+    tick();
+    const t = setInterval(tick, VITALS_MS);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -134,6 +151,13 @@ function LiveSession({ stream, item, onStop }: LiveProps) {
         <p className="muted small" style={{ margin: 0 }}>
           Total {st.done || 0} of {st.prescribed || item.sets * item.reps_per_set} reps
         </p>
+        {vitals && (
+          <div className={`live-vitals ${vitals.high ? "bad" : ""}`} aria-live="polite">
+            <Icon name="heart" size={16} /> <b>{vitals.heart_rate}</b> bpm
+            {vitals.spo2 != null && <span className="muted"> · SpO2 {vitals.spo2}%</span>}
+            {vitals.high && <div className="small">Heart rate is high - slow down and rest if you feel unwell.</div>}
+          </div>
+        )}
         <div className="live-actions">
           <button className="btn btn-primary" disabled={stopping} onClick={() => stop(false)}>
             {stopping ? "Stopping..." : "Finish session"}

@@ -206,6 +206,19 @@ export interface RehabSession extends ExerciseInfo {
   pain_score: number | null
   high_pain: boolean
   reps?: RepLog[]
+  vitals?: SessionVitals | null // session report only: the wristband readings while it ran
+}
+
+/** Wristband heart rate / SpO2 (backend vitals.py). */
+export interface VitalPoint { at: string | null; heart_rate: number; spo2: number | null }
+export interface LiveVitals extends VitalPoint { high: boolean }
+export interface SessionVitals {
+  readings: number
+  hr_avg: number
+  hr_max: number
+  hr_min: number
+  spo2_min: number | null
+  points: VitalPoint[]
 }
 
 export interface TrendPoint extends ExerciseInfo {
@@ -223,7 +236,8 @@ export interface TrendPoint extends ExerciseInfo {
 export interface SessionInput { mode: 'camera' | 'video'; video: string | null; available: boolean }
 export interface StartedSession { started: boolean; pid: number; mode: string; started_at: Iso; stream: { port: number; token: string } }
 
-export interface GuidedSessionInput { plan_id: number; request_id: string; status?: SessionStatus; reps_done?: number; pain_score?: number | null; note?: string | null; [k: string]: unknown }
+/** Body of POST /my/sessions/guided (backend me_routes.GuidedIn). */
+export interface GuidedSessionInput { plan_id: number; sets_done: number; stopped?: boolean; pain_stop?: boolean; duration_s?: number | null; client_request_id: string }
 export interface SkipInput { plan_id: number | null; reason: string | null; not_well: boolean; client_request_id: string }
 export interface SkipResult { skipped: number; duplicate?: boolean; session_ids?: number[] }
 

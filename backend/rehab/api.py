@@ -44,6 +44,7 @@ from sqlalchemy.orm import Session as DbSession
 from . import admin_routes
 from . import bridge_routes
 from . import care
+from . import vitals
 from . import exercise_routes
 from . import me_routes
 from . import patient_routes
@@ -219,7 +220,13 @@ def session_detail(session_id: int, user: User = Depends(current_user), db: DbSe
     is_owner_patient = user.role == "PATIENT" and user.patient_profile and user.patient_profile.id == s.patient_id
     if not (is_owner_therapist or is_owner_patient):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Session not found")
-    return session_out(s, with_reps=True)
+    return {**session_out(s, with_reps=True), "vitals": vitals.session_vitals(db, s)}
+
+
+@app.get("/my/vitals/latest")
+def my_latest_vitals(user: User = Depends(require_patient), db: DbSession = Depends(get_db)):
+    """The wristband's newest heart rate / SpO2 (None when the band sent nothing in the last 15 s)."""
+    return {"reading": vitals.latest(db, user.patient_profile.id)}
 
 
 # ---------------------------------------------------------------------------
