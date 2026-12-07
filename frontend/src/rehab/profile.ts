@@ -1,22 +1,14 @@
 import { useSyncExternalStore } from 'react'
 import { api, tokenStore } from '../api/client'
+import type { RehabUser } from './types'
 
 /* ---------- RehabRep profile of the signed-in AthleteGuard login ----------
  * One login for the whole app. GET /rehab/me gives the rehab side of it: admin -> ADMIN,
  * medical -> THERAPIST (with verification status), player -> PATIENT (with consent + patient record).
  * Coaches and owners have no rehab profile (null). Kept in localStorage so a refresh keeps it. */
 
-export type RehabRole = 'ADMIN' | 'THERAPIST' | 'PATIENT'
-export interface RehabProfile {
-  id: number
-  name: string
-  email: string
-  role: RehabRole
-  status: string
-  patient_id: number | null
-  therapist: { status: 'PENDING' | 'APPROVED' | 'REJECTED'; profession: string; [k: string]: unknown } | null
-  consent: { needs_consent: boolean; camera_allowed: boolean; [k: string]: unknown } | null
-}
+export type { RehabRole } from './types'
+export type RehabProfile = RehabUser
 
 const KEY = 'rehabrep_user'
 const listeners = new Set<() => void>()
