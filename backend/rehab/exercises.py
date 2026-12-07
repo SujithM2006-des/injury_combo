@@ -23,7 +23,7 @@ Lying-down exercises (heel slides, straight leg raise, bridges) are not included
 pose models are much less reliable on lying bodies.
 """
 
-from .pose_angle_test import is_visible, joint_angle
+from .pose_math import is_visible, joint_angle  # no OpenCV / YOLO: the API runs without them
 
 # COCO keypoint indices
 L_SHOULDER, R_SHOULDER = 5, 6

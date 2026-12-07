@@ -8,11 +8,14 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
+try:
+    from .pose_math import EDGE_MARGIN, KP_CONF, is_visible, joint_angle  # noqa: F401  (also used by session_runner)
+except ImportError:  # run as a script: python pose_angle_test.py
+    from pose_math import EDGE_MARGIN, KP_CONF, is_visible, joint_angle  # noqa: F401
+
 MODEL_PATH = "yolo11n-pose.pt"
-KP_CONF = 0.50  # same keypoint confidence threshold as AthleteGuard
 PROCESS_MAX_SIDE = 1280  # frames are scaled so the longest side is at most this
 SCREEN_FILL = 0.85  # window uses at most 85% of screen width/height
-EDGE_MARGIN = 8  # keypoints within this many px of the frame edge are ignored
 WINDOW_NAME = "AthleteGuard Rehab - Angle Test"
 
 # COCO keypoint indices
@@ -117,26 +120,8 @@ def setup_window(display_w, display_h, screen_w, screen_h):
 # ---------------------------------------------------------------------------
 # Pose helpers
 # ---------------------------------------------------------------------------
-def joint_angle(a, b, c):
-    """Interior angle at point b (in degrees) formed by a-b-c."""
-    ang = math.degrees(
-        math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(a[1] - b[1], a[0] - b[0])
-    )
-    ang = abs(ang)
-    if ang > 180:
-        ang = 360 - ang
-    return ang
-
-
-def is_visible(xy, conf, i, frame_w, frame_h):
-    """Keypoint is usable only if confident AND clearly inside the frame."""
-    if conf[i] < KP_CONF:
-        return False
-    x, y = xy[i]
-    return (
-        EDGE_MARGIN <= x <= frame_w - EDGE_MARGIN
-        and EDGE_MARGIN <= y <= frame_h - EDGE_MARGIN
-    )
+# joint_angle and is_visible live in pose_math.py (imported at the top), so the API can use them
+# without OpenCV / YOLO.
 
 
 def pick_leg(xy, conf, frame_w, frame_h):

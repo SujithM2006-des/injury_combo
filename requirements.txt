@@ -3,25 +3,13 @@
 # For the GPU: install the CUDA build of torch FIRST from pytorch.org, otherwise
 # ultralytics pulls in the CPU-only build.
 
-# ---------- API (backend/) ----------
-fastapi
-uvicorn[standard]
-sqlalchemy
-psycopg2-binary
-pydantic
-python-jose[cryptography]
-passlib[bcrypt]
-bcrypt==4.0.1
-cryptography          # AES-256-GCM / Fernet encryption of all stored data
-python-multipart      # clinician certificate uploads (RehabRep)
-google-auth           # Sign in with Google (Firebase token check)
-python-dotenv
+# ---------- API (backend/) and the tests ----------
+-r requirements-api.txt
 
 # ---------- Pose models (match detector + rehab rep counting) ----------
 ultralytics
 opencv-python
 numpy
-requests
 
 # ---------- Match detector: player identification (jersey + face) ----------
 easyocr
@@ -37,7 +25,3 @@ selenium
 # ---------- Rehab exercise window ----------
 pyttsx3               # spoken rep counts
 yt-dlp                # downloads the exercise test videos (backend/rehab/validate.py)
-
-# ---------- Tests ----------
-pytest
-httpx

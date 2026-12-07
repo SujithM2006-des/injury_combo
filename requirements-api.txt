@@ -1,0 +1,21 @@
+# The API alone (backend/, match + rehab) and its tests: what CI installs.
+# The full install (detector, pose models, exercise window) is requirements.txt, which includes this file.
+
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg2-binary       # PostgreSQL driver for SQLAlchemy 2.0
+psycopg[binary]       # PostgreSQL driver SQLAlchemy 2.1+ uses for postgresql:// URLs
+pydantic
+python-jose[cryptography]
+passlib[bcrypt]
+bcrypt==4.0.1
+cryptography          # AES-256-GCM / Fernet encryption of all stored data
+python-multipart      # clinician certificate uploads (RehabRep)
+google-auth           # Sign in with Google (Firebase token check)
+python-dotenv
+requests
+
+# ---------- Tests ----------
+pytest
+httpx

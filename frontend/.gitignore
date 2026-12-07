@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# browser tests (npm run e2e)
+e2e/.state.json
+test-results
+playwright-report
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

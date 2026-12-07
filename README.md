@@ -55,7 +55,7 @@ Clinicians can also register at `/rehab/register`. An admin must verify their ce
 backend/      FastAPI app (main.py). The rehab API is mounted at /rehab (backend/rehab/)
 detector/     match video detector (multi_player_injury.py), started from the app
 wristband/    wristband firmware tests, a virtual band and the rehab vitals uploader
-frontend/     React + TypeScript + Tailwind website (rehab screens in src/rehab/)
+frontend/     React + TypeScript + Tailwind website (rehab screens in src/rehab/, browser tests in e2e/)
 tests/        pytest suite (rehab + combined login / injury -> rehab)
 ```
 
@@ -94,6 +94,19 @@ The pose model (`yolo11n-pose.pt`) downloads on the first rehab session.
 python -m pytest tests
 cd frontend && npm run build
 ```
+
+Browser tests (Playwright) start their own backend on a throw-away SQLite database and the website on port 5173,
+so stop `npm run dev` first:
+
+```
+cd frontend
+npx playwright install chromium   # once
+npm run e2e
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs all three on every push to `main` and on pull requests. It installs
+only `requirements-api.txt` (the API and its tests). `requirements.txt` includes that file and adds the detector and
+pose-model packages.
 
 ## History
 
