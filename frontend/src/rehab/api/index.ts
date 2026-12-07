@@ -5,7 +5,7 @@ import { request } from './client'
 import { mapAudit, mapList, mapPatient, mapPlan, mapPrescription, mapSession, mapTherapist, mapUser } from './mappers'
 import type {
   AdminAccount, AdminOverview, AdminPatientGroup, AuditEntry, ConsentText, EmergencyAlertInfo, EmergencyAlertResult,
-  Exercise, GuidedSessionInput, InvitationInfo, LoginAnswer, MyConsent, NewAdmin, NewExercise, NewPatient,
+  Exercise, ExerciseSuggestions, GuidedSessionInput, InvitationInfo, LoginAnswer, MyConsent, NewAdmin, NewExercise, NewPatient,
   PatientSummary, PlanAction, PlanItem, Prescription, RegistrationConfig, RehabSession, RehabUser, SafetyInfo,
   SavePlanInput, SessionInput, SkipInput, SkipResult, StartedSession, TherapistRow, Today, TrendPoint, Verification,
 } from '../types'
@@ -47,6 +47,7 @@ export const api = {
     request<PatientSummary>('PATCH', `/patients/${id}`, { json: data }).then(mapPatient),
   sendInvite: (id: number) => request<{ url: string; expires_at: string }>('POST', `/patients/${id}/invitation`),
   patient: (id: number | string) => request<PatientSummary>('GET', `/patients/${id}`).then(mapPatient),
+  suggestions: (id: number | string) => request<ExerciseSuggestions>('GET', `/patients/${id}/suggestions`),
 
   // prescriptions (versioned plans)
   plans: (patientId: number | string) =>

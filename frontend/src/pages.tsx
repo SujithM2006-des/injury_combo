@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Shield, Eye, EyeOff, Plus, Play, Pause, Square, RotateCcw, Maximize, Upload, VideoOff, CheckCheck, Download, RefreshCw, WifiOff, Lock, FileQuestion, ServerCrash, Cpu, ChevronRight, ChevronDown, ClipboardPlus, Trash2, Sparkles, UserCheck, History, ExternalLink, ImageOff, CheckCircle2, Pencil, Loader2, Activity, Bell, Zap, FileText, CalendarDays, Users, HeartPulse, type LucideIcon } from 'lucide-react'
 import { useAuth, homeOf } from './auth'
-import { RehabCard } from './rehab/bridge'
+import { RehabAlerts, RehabCard, ReturnToPlayCard } from './rehab/bridge'
 import { controlDetector, createTeam, getDetectorLog, getVideos, resetUserPassword, savePlayer, setUserEmail, startDetector, uploadVideo } from './api/services'
 import { addInjuryHistory, assignPlayer, clearAllEvents, createUser, deleteEvent, deleteInjuryHistory, deletePlayerPhoto, deleteUser, getAssessment, getMe, getPlayerPhotoBlob, getPlayerPhotos, getSystemStatus, getUsers, logManualEvent, markAlertsRead, reopenEvent, resolveEvent, saveAssessment, updateInjuryHistory, uploadPlayerPhoto, type AssessmentInput, type InjuryHistoryInput } from './api/services'
 import { normalizeApiError } from './api/client'
@@ -2288,7 +2288,7 @@ export function Detail({ k }: { k: 'teams' | 'players' | 'reports' }) {
             : <PlayerHistory playerId={player.id} name={player.name} />
           ) : null}
       </Card>
-      {k === 'players' && player && <div className="mt-4"><RehabCard playerId={player.id} /></div>}
+      {k === 'players' && player && <div className="mt-4 grid gap-4 lg:grid-cols-2"><ReturnToPlayCard playerId={player.id} /><RehabCard playerId={player.id} /></div>}
       {editing && player && <PlayerModal player={player} onClose={() => setEditing(false)} />}
     </>
   )
@@ -2966,6 +2966,7 @@ function StaffAlerts() {
   return (
     <>
       <PageHeader title="Alerts" crumbs={[{ label: 'Alerts' }]} actions={<button className={btnS} disabled={busy || reads.isLoading} onClick={markAll}><CheckCheck size={16} />Mark all as read{unread.length > 0 && ` (${unread.length})`}</button>} />
+      {user && <RehabAlerts />}
       <Card className="!p-0">
         <div className="flex flex-wrap items-center gap-2 border-b p-3">{['All', 'High', 'Medium', 'Low'].map((p) => <button key={p} aria-pressed={pri === p} onClick={() => setPri(p)} className={`${btn} ${pri === p ? 'bg-[#0b1f3a] text-white' : 'border border-slate-300'}`}>{p}</button>)}<span className="ml-auto text-sm text-slate-500">{unread.length} unread</span><select aria-label="Read state" className={inpAuto} value={read} onChange={(e) => setRead(e.target.value)}><option>All</option><option>Unread</option><option>Read</option></select></div>
         {ev.isLoading ? <div className="space-y-2 p-4"><Skeleton /><Skeleton /></div>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { DAY_NAMES, api, errMsg, type Exercise, type PatientSummary, type PlanItem, type Prescription, type Side } from "../api";
+import { DAY_NAMES, api, errMsg, type Exercise, type ExerciseSuggestions, type PatientSummary, type PlanItem, type Prescription, type Side } from "../api";
 
 // Prescription builder: choose exercises (nothing pre-ticked), set parameters per exercise,
 // review, then save as a NEW plan version (or as a draft the patient cannot see).
@@ -46,7 +46,7 @@ const LABEL: Record<NumField, string> = {
 };
 let uid = 0;
 
-function newItem(ex: Exercise, condition: string | null | undefined): DraftItem {
+function newItem(ex: Exercise, condition: string | null | undefined, side: Side | null = null): DraftItem {
   uid += 1;
   return {
     uid,
@@ -56,7 +56,7 @@ function newItem(ex: Exercise, condition: string | null | undefined): DraftItem 
     reps_per_set: 10,
     hold_s: 0,
     rest_s: 30,
-    side: "BOTH",
+    side: side || "BOTH",
     min_angle: ex.default_min,
     max_angle: ex.default_max,
     days: [0, 1, 2, 3, 4, 5, 6],
@@ -116,6 +116,7 @@ export default function PrescriptionBuilder() {
   const [items, setItems] = useState<DraftItem[]>([]);
   const [planNote, setPlanNote] = useState("");
   const [base, setBase] = useState<Prescription | null>(null); // the version being edited
+  const [suggested, setSuggested] = useState<ExerciseSuggestions | null>(null); // from the linked injury
   const [info, setInfo] = useState<string | null>(null); // exercise key whose details are open
   const [reviewed, setReviewed] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -136,6 +137,7 @@ export default function PrescriptionBuilder() {
         }
       })
       .catch((e) => setError(errMsg(e)));
+    api.suggestions(id).then(setSuggested).catch(() => setSuggested(null)); // optional: the plan works without it
   }, [id, from]);
 
   const exByKey = useMemo<Record<string, Exercise>>(() => Object.fromEntries(exercises.map((e) => [e.key, e])), [exercises]);
@@ -154,7 +156,18 @@ export default function PrescriptionBuilder() {
 
   function toggle(ex: Exercise) {
     const has = items.some((it) => it.exercise_type === ex.key);
-    setItems(has ? items.filter((it) => it.exercise_type !== ex.key) : [...items, newItem(ex, patient?.surgery_type)]);
+    setItems(has ? items.filter((it) => it.exercise_type !== ex.key) : [...items, newItem(ex, patient?.surgery_type, suggested?.side)]);
+    changed();
+  }
+
+  // the exercises for the injured joint itself (the first suggested joint), not yet in the plan
+  const suggestedKeys = new Set((suggested?.exercises || []).map((s) => s.key));
+  const mainSuggestions = (suggested?.exercises || []).filter(
+    (s) => s.joint === suggested?.joints[0] && exByKey[s.key] && !items.some((it) => it.exercise_type === s.key),
+  );
+
+  function addSuggested() {
+    setItems([...items, ...mainSuggestions.map((s) => newItem(exByKey[s.key], patient?.surgery_type, suggested?.side))]);
     changed();
   }
 
@@ -236,6 +249,23 @@ export default function PrescriptionBuilder() {
           Nothing is pre-selected - tick only what this patient should do. The condition library (core and additional
           exercises per condition) arrives in Phase 2.
         </p>
+        {suggested && (suggested.exercises.length > 0 || suggested.note) && (
+          <div className="alert alert-grey small">
+            <b>Suggested for this injury</b>
+            {" "}({[suggested.source.impression || suggested.source.body_part || suggested.source.region, suggested.side && `${suggested.side.toLowerCase()} side`]
+              .filter(Boolean)
+              .join(", ")}
+            ): {suggested.exercises.length ? suggested.joints.join(" and ").toLowerCase() + " exercises are marked below." : suggested.note}
+            {mainSuggestions.length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                <button type="button" className="btn btn-outline btn-sm" onClick={addSuggested}>
+                  Add the {mainSuggestions.length} {suggested.joints[0].toLowerCase()} exercise{mainSuggestions.length === 1 ? "" : "s"}
+                </button>
+              </div>
+            )}
+            <div className="muted">Suggestions only - you decide what this patient does.</div>
+          </div>
+        )}
         {groups.map(([joint, list]) => (
           <div key={joint} className="ex-group">
             <div className="ex-group-title">{joint}</div>
@@ -248,6 +278,7 @@ export default function PrescriptionBuilder() {
                       <input type="checkbox" checked={picked} onChange={() => toggle(ex)} />
                       <span>
                         <span className="strong">{ex.name}</span>
+                        {suggestedKeys.has(ex.key) && <span className="badge badge-green" style={{ marginLeft: 6 }}>Suggested</span>}
                         <span className="muted small">
                           {" "}
                           · {ex.view} view · default {ex.default_min}°–{ex.default_max}°

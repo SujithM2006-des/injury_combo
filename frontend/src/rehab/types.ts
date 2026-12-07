@@ -159,6 +159,16 @@ export interface PlanItemInput {
   note?: string | null
 }
 
+/** GET /patients/{id}/suggestions - exercises that fit the injury that started the rehab (backend care.py). */
+export interface ExerciseSuggestions {
+  injury_event_id: number | null
+  source: { region: string | null; body_part: string | null; impression: string | null; condition: string | null }
+  joints: string[]
+  side: Side | null
+  exercises: { key: string; name: string; joint: string; default_min: number; default_max: number; reason: string }[]
+  note: string | null
+}
+
 /** Body of POST /patients/{id}/exercise-plans (backend PrescriptionIn). */
 export interface SavePlanInput { status: 'ACTIVE' | 'DRAFT'; note: string | null; draft_id: number | null; items: PlanItemInput[] }
 export type PlanAction = 'ACTIVATE' | 'PAUSE' | 'RESUME' | 'END' | 'DISCARD' | string

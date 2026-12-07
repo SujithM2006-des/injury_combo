@@ -37,12 +37,13 @@ import sys
 from datetime import datetime
 from typing import Optional
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session as DbSession
 
 from . import admin_routes
 from . import bridge_routes
+from . import care
 from . import exercise_routes
 from . import me_routes
 from . import patient_routes
@@ -54,7 +55,7 @@ from .exercises import exercise_list, load_custom_exercises
 from .models import Patient, Session, User
 from .patient_routes import therapist_patient
 from .security import current_user, login_out, require_patient, require_therapist, user_out
-from .serializers import exercise_info, patient_summary, plan_out, session_out
+from .serializers import HIGH_PAIN, exercise_info, patient_summary, plan_out, session_out
 
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Default input for a tracked session. "video" plays the recorded test video for the exercise
@@ -310,13 +311,17 @@ def start_session(body: StartIn, user: User = Depends(require_patient), db: DbSe
 
 
 @app.patch("/sessions/{session_id}/pain")
-def set_pain(session_id: int, body: PainIn, user: User = Depends(require_patient), db: DbSession = Depends(get_db)):
+def set_pain(session_id: int, body: PainIn, background: BackgroundTasks,
+             user: User = Depends(require_patient), db: DbSession = Depends(get_db)):
     s = db.query(Session).filter(Session.id == session_id).first()
     if s is None or s.patient_id != user.patient_profile.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Session not found")
+    was_high = s.pain_score is not None and s.pain_score >= HIGH_PAIN
     s.pain_score = body.pain_score
     if body.note is not None:
         s.patient_note = body.note.strip() or s.patient_note
     db.commit()
     db.refresh(s)
+    if not was_high and s.pain_score is not None and s.pain_score >= HIGH_PAIN:
+        background.add_task(care.notify_high_pain, s.id)  # SMS / WhatsApp to the staff, after the reply
     return session_out(s)

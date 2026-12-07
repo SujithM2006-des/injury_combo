@@ -8,6 +8,9 @@ Bridge between the match side (injuries) and RehabRep (rehab).
   GET  /injuries/{event_id}/rehab         rehab status of the player of this injury
   GET  /players/{player_id}/rehab         rehab status of one roster player
   GET  /team-rehab                        every player in rehab this login may see
+  GET  /players/{player_id}/return-to-play   injury -> assessment -> rehab -> cleared timeline
+  GET  /rehab-alerts                      recent high pain / review flags (admin, medical, owner)
+  GET  /patients/{patient_id}/suggestions exercises that fit the linked injury (the patient's therapist)
 
 Who sees what (same rule as the match side's assessments):
   admin, medical, owner   full status, incl. the condition and pain alerts
@@ -25,11 +28,13 @@ from sqlalchemy.orm import Session as DbSession
 import models as ag_models  # AthleteGuard tables
 from crypto_store import load_json
 
-from .accounts import account_of, account_of_player, email_in_use, link_player, player_id_of, profile_for
+from .accounts import account_of, account_of_player, email_in_use, link_player, profile_for
+from .care import may_see as _may_see
+from .care import rehab_alerts, return_to_play, suggestions
 from .crud import create_patient, log_action
 from .database import OUTPUT_DIR, get_db
 from .models import Patient
-from .patient_routes import clean, send_invitation
+from .patient_routes import clean, send_invitation, therapist_patient
 from .security import current_account, require_therapist
 from .serializers import patient_summary
 
@@ -124,16 +129,6 @@ def start_rehab(event_id: int, body: StartRehabIn, therapist=Depends(require_the
 # ---------------------------------------------------------------------------
 # Rehab status for the match side
 # ---------------------------------------------------------------------------
-def _may_see(account, player) -> bool:
-    if account.role in ("admin", "medical"):
-        return True
-    if account.role in ("coach", "owner"):
-        return account.team_id is not None and account.team_id == player.team_id
-    if account.role == "player":
-        return player_id_of(account) == player.id
-    return False
-
-
 def _status(db: DbSession, account, player) -> dict:
     patient = db.query(Patient).filter(Patient.player_id == player.id).first()
     out = {"player_id": player.id, "player_name": player.name, "team_id": player.team_id, "in_rehab": patient is not None}
@@ -150,6 +145,7 @@ def _status(db: DbSession, account, player) -> dict:
         "sessions_count": summary["sessions_count"],
         "last_session_at": summary["last_session_at"],
         "adherence": summary["badge"],
+        "rtp_stage": return_to_play(db, account, player)["stage"],
     })
     if account.role in CLINICAL_ROLES or account.role == "player":
         out.update({"condition": summary["surgery_type"], "pain_alert": summary["pain_alert"]})
@@ -185,3 +181,21 @@ def team_rehab(account=Depends(current_account), db: DbSession = Depends(get_db)
         if player is not None and _may_see(account, player):
             rows.append(_status(db, account, player))
     return rows
+
+
+@router.get("/players/{player_id}/return-to-play")
+def player_return_to_play(player_id: int, account=Depends(current_account), db: DbSession = Depends(get_db)):
+    player = db.get(Player, player_id)
+    if player is None or not _may_see(account, player):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Player not found")
+    return return_to_play(db, account, player)
+
+
+@router.get("/rehab-alerts")
+def list_rehab_alerts(account=Depends(current_account), db: DbSession = Depends(get_db)):
+    return rehab_alerts(db, account)
+
+
+@router.get("/patients/{patient_id}/suggestions")
+def exercise_suggestions(patient_id: int, therapist=Depends(require_therapist), db: DbSession = Depends(get_db)):
+    return suggestions(db, therapist_patient(db, therapist, patient_id))

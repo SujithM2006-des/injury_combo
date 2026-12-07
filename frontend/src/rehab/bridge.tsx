@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, Copy, HeartPulse, Stethoscope } from 'lucide-react'
+import { Activity, CheckCircle2, Circle, Copy, Flag, HeartPulse, Stethoscope } from 'lucide-react'
 import { api, normalizeApiError } from '../api/client'
 import { useAuth } from '../auth'
 import { Badge, Card, EmptyState, ErrorState, Field, Modal, PageHeader, Skeleton, btnP, btnS, inp, useToast, type Tone } from '../ui'
@@ -26,6 +26,52 @@ export interface RehabStatus {
   adherence?: { label: string; color?: string; tone?: string; pct?: number | null; [k: string]: unknown }
   condition?: string | null // admin, medical, owner and the player only
   pain_alert?: boolean
+  rtp_stage?: RtpStage
+}
+
+/* ---------- Return to play (GET /rehab/players/{id}/return-to-play) ---------- */
+
+export type RtpStage = 'NO_INJURY' | 'INJURED' | 'ASSESSED' | 'IN_REHAB' | 'CLEARED'
+interface RtpStep { key: string; label: string; done: boolean; at: string | null; detail: string | null }
+export interface ReturnToPlay {
+  player_id: number
+  player_name: string
+  stage: RtpStage
+  injury_event_id?: number | null
+  days_since_injury?: number | null
+  steps: RtpStep[]
+  expected_return?: string | null // clinical roles and the player only
+  pain_alert?: boolean
+}
+
+export const RTP_STAGE: Record<RtpStage, [string, Tone]> = {
+  NO_INJURY: ['No recent injury', 'gray'],
+  INJURED: ['Injured', 'red'],
+  ASSESSED: ['Assessed', 'amber'],
+  IN_REHAB: ['In rehab', 'blue'],
+  CLEARED: ['Cleared to play', 'green'],
+}
+
+/* ---------- Rehab alerts for medical staff (GET /rehab/rehab-alerts) ---------- */
+
+export interface RehabAlert {
+  session_id: number
+  kind: 'HIGH_PAIN' | 'PAIN_STOP' | 'NOT_WELL'
+  patient_id: number
+  player_id: number
+  player_name: string
+  exercise_name: string
+  pain_score: number | null
+  note: string | null
+  at: string | null
+  therapist: string | null
+  mine: boolean
+}
+
+const ALERT_TEXT: Record<RehabAlert['kind'], string> = {
+  HIGH_PAIN: 'High pain after rehab',
+  PAIN_STOP: 'Stopped rehab because of pain',
+  NOT_WELL: 'Not well - skipped rehab',
 }
 
 interface StartRehabResult { patient_id: number; created: boolean; invitation: { url: string; expires_at: string } | null }
@@ -137,6 +183,88 @@ export function RehabCard({ eventId, playerId }: { eventId?: number; playerId?: 
   )
 }
 
+/** The player's way back to the pitch: injury, assessment, rehab, clearance. */
+export function ReturnToPlayCard({ playerId }: { playerId: number }) {
+  const { user } = useAuth()
+  const q = useQuery({
+    queryKey: ['returnToPlay', playerId],
+    queryFn: async () => (await api.get<ReturnToPlay>(`/rehab/players/${playerId}/return-to-play`)).data,
+    enabled: !!user && !user.dev,
+  })
+  if (!user || user.dev || q.isError) return null
+  if (q.isLoading) return <Card><Skeleton className="h-5 w-40" /><Skeleton className="mt-3 h-24 w-full" /></Card>
+  const r = q.data!
+  const [label, tone] = RTP_STAGE[r.stage]
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h2 className="flex items-center gap-2 font-semibold"><Flag size={18} className="text-brand-600" />Return to play</h2>
+        <Badge tone={tone}>{label}</Badge>
+      </div>
+      {r.steps.length === 0 ? (
+        <p className="mt-3 text-sm text-slate-500">No injury recorded for this player.</p>
+      ) : (
+        <>
+          {(r.days_since_injury != null || r.expected_return) && (
+            <p className="mt-2 text-sm text-slate-600">
+              {r.days_since_injury != null && <>{r.days_since_injury} day{r.days_since_injury === 1 ? '' : 's'} since the injury. </>}
+              {r.expected_return && <>Expected return (AI estimate): <b>{r.expected_return}</b></>}
+            </p>
+          )}
+          {r.pain_alert && <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-800">High pain reported in a recent rehab session.</p>}
+          <ol className="mt-4 space-y-3">
+            {r.steps.map((s) => (
+              <li key={s.key} className="flex gap-3">
+                {s.done ? <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-emerald-600" aria-label="Done" /> : <Circle size={20} className="mt-0.5 shrink-0 text-slate-300" aria-label="Not yet" />}
+                <div className="min-w-0">
+                  <p className={`text-sm font-medium ${s.done ? 'text-navy-900' : 'text-slate-400'}`}>{s.label}{s.at && <span className="ml-2 font-normal text-slate-500">{fmt(s.at)}</span>}</p>
+                  {s.detail && <p className="text-xs text-slate-500">{s.detail}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
+          {r.injury_event_id && user.role !== 'PLAYER' && <Link className="mt-4 inline-block text-sm font-semibold text-brand-600 hover:underline" to={`/events/${r.injury_event_id}`}>Open the injury</Link>}
+        </>
+      )}
+    </Card>
+  )
+}
+
+/** High pain and "stopped / not well" rehab sessions of the last 14 days (admin, medical, owner). */
+export function RehabAlerts() {
+  const { user } = useAuth()
+  const profile = useRehabProfile()
+  const q = useQuery({
+    queryKey: ['rehabAlerts'],
+    queryFn: async () => (await api.get<RehabAlert[]>('/rehab/rehab-alerts')).data,
+    enabled: !!user && !user.dev && ['ADMIN', 'MEDICAL', 'OWNER'].includes(user.role),
+    refetchInterval: 30000,
+  })
+  if (!q.data?.length) return null
+  return (
+    <Card className="mb-4 !p-0">
+      <h2 className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold"><HeartPulse size={16} className="text-red-600" />Rehab alerts · last 14 days</h2>
+      <ul className="divide-y divide-slate-100">
+        {q.data.map((a) => (
+          <li key={a.session_id}>
+            <Link
+              to={a.mine && profile?.role === 'THERAPIST' ? `/rehab/sessions/${a.session_id}` : `/players/${a.player_id}`}
+              className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">{a.player_name} · {ALERT_TEXT[a.kind]}</p>
+                <p className="truncate text-xs text-slate-500">{a.exercise_name}{a.note ? ` · "${a.note}"` : ''}{a.therapist ? ` · therapist ${a.therapist}` : ''}</p>
+                <p className="text-xs text-slate-400">{fmt(a.at)}</p>
+              </div>
+              {a.pain_score != null ? <Badge tone={a.pain_score >= 7 ? 'red' : 'amber'}>pain {a.pain_score}/10</Badge> : <Badge tone="amber">review</Badge>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
 /** Players in rehab that this login may see (coach: own team, no clinical detail). */
 export function TeamRehab() {
   const { user } = useAuth()
@@ -152,12 +280,13 @@ export function TeamRehab() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="border-b border-slate-100 text-left text-xs uppercase tracking-wide text-slate-500">
-                  <tr>{['Player', 'Therapist', 'Plan', 'Sessions', 'Last session', 'Adherence (recent sessions)', ''].map((h) => <th key={h} className="px-5 py-3 font-semibold">{h}</th>)}</tr>
+                  <tr>{['Player', 'Return to play', 'Therapist', 'Plan', 'Sessions', 'Last session', 'Adherence (recent sessions)', ''].map((h) => <th key={h} className="px-5 py-3 font-semibold">{h}</th>)}</tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {q.data.map((s) => (
                     <tr key={s.player_id} className="hover:bg-slate-50">
                       <td className="px-5 py-3 font-semibold text-navy-900">{s.player_name}{s.pain_alert && <span className="ml-2"><Badge tone="red">pain</Badge></span>}</td>
+                      <td className="px-5 py-3">{s.rtp_stage ? <Badge tone={RTP_STAGE[s.rtp_stage][1]}>{RTP_STAGE[s.rtp_stage][0]}</Badge> : '—'}</td>
                       <td className="px-5 py-3">{s.therapist ?? '—'}</td>
                       <td className="px-5 py-3">{s.plan_status ? <Badge tone={PLAN_TONE[s.plan_status] ?? 'gray'}>{s.plan_status.toLowerCase()}</Badge> : <Badge>no plan yet</Badge>}</td>
                       <td className="px-5 py-3">{s.sessions_count ?? 0}</td>
