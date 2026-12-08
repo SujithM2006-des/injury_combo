@@ -20,5 +20,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   css: { postcss: { plugins: [scopeRehabCss] } },
   // phones on the same Wi-Fi / hotspot can open the rehab exercise pages: npm run dev:phone
-  server: { port: 5173 },
+  // strictPort: the backend accepts logins only from port 5173, so stop with "port in use" rather than
+  // quietly moving to 5174, where every request would be blocked by CORS
+  server: { port: 5173, strictPort: true },
 })
